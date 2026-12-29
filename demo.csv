@@ -1,0 +1,14 @@
+received_s,event,sampled_s,temp_c
+0,online,,
+1,sample,1,22.1
+31,sample,31,22.3
+61,sample,61,22.4
+100,online,,
+140,sample,61,22.4
+151,tick,,
+170,sample,170,22.6
+190,offline,,
+210,online,,
+211,sample,170,22.6
+215,sample,215,22.2
+240,tick,,

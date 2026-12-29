@@ -1,8 +1,14 @@
 """Run with python -m unittest -v from the project directory."""
 
+import io
+import subprocess
+import sys
 import unittest
+from pathlib import Path
 
-from sentinel import Monitor
+from sentinel import Monitor, replay
+
+ROOT = Path(__file__).resolve().parent
 
 
 class FreshnessTests(unittest.TestCase):
@@ -107,3 +113,45 @@ class FreshnessTests(unittest.TestCase):
     def test_bad_timeout(self):
         with self.assertRaises(ValueError):
             Monitor(0)
+
+
+class TraceTests(unittest.TestCase):
+    def test_explain_shows_why_both_demo_recoveries_were_delayed(self):
+        run = subprocess.run([sys.executable, "sentinel.py", "demo.csv", "--explain"],
+                             cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertRegex(run.stdout, r"140s\s+61s\s+duplicate timestamp")
+        self.assertRegex(run.stdout, r"211s\s+170s\s+predates current session")
+        self.assertIn("Alerts: 2 | Ignored samples: 2 | Final: FRESH", run.stdout)
+
+    def test_clean_stdin_succeeds_with_alert_gate_enabled(self):
+        run = subprocess.run([sys.executable, "sentinel.py", "-", "--fail-on-alert", "--explain"],
+                             input="received_s,event,sampled_s,temp_c\n0,online,,\n1,sample,1,20\n",
+                             cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.splitlines()[-1], "Alerts: 0 | Ignored samples: 0 | Final: FRESH")
+
+    def test_example(self):
+        with (ROOT / "demo.csv").open() as trace:
+            node, ignored = replay(trace)
+        self.assertEqual(ignored, 2)
+        self.assertEqual([(c.at, c.state) for c in node.history], [
+            (0, "WAITING"), (1, "FRESH"), (151, "STALE"), (170, "FRESH"),
+            (190, "OFFLINE"), (210, "WAITING"), (215, "FRESH"),
+        ])
+
+    def test_row_errors_have_line_numbers(self):
+        for bad in ("0,online,1,2", "1,invalid,,", "1,sample,,", "1,tick"):
+            with self.subTest(row=bad), self.assertRaisesRegex(ValueError, "line 2"):
+                replay(io.StringIO("received_s,event,sampled_s,temp_c\n" + bad))
+
+    def test_cli_distinguishes_recovered_incident_from_clean_run(self):
+        for extra, result in [([], 0), (["--fail-on-alert"], 1)]:
+            run = subprocess.run([sys.executable, "sentinel.py", "demo.csv", *extra],
+                                 cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(run.returncode, result, run.stderr)
+            self.assertIn("Final: FRESH", run.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,7 +1,10 @@
 """Replay a single controller's events against a reading-age limit."""
 
+import argparse
+import csv
 import sys
 from dataclasses import dataclass
+from typing import TextIO
 
 
 @dataclass(frozen=True)
@@ -90,3 +93,59 @@ class Monitor:
             self.deadline = sampled_at + self.timeout
             self._change(at, "FRESH", f"{temp_c:g} C")
         return True
+
+
+HEADER = ["received_s", "event", "sampled_s", "temp_c"]
+
+
+def replay(source: TextIO, timeout: int = 90) -> tuple[Monitor, int]:
+    rows = csv.reader(source, strict=True)
+    if next(rows, None) != HEADER:
+        raise ValueError("expected header " + ",".join(HEADER))
+    monitor = Monitor(timeout)
+    for row in rows:
+        try:
+            received, event, sampled, value = row
+            monitor.observe(
+                int(received), event,
+                int(sampled) if sampled else None,
+                float(value) if value else None,
+            )
+        except ValueError as exc:
+            raise ValueError(f"line {rows.line_num}: {exc}") from exc
+    if rows.line_num == 1:
+        raise ValueError("expected at least one event after the header")
+    return monitor, len(monitor.rejections)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("trace", help="CSV file, or - for stdin")
+    parser.add_argument("--timeout", type=int, default=90, help="sample expiry in seconds")
+    parser.add_argument("--fail-on-alert", action="store_true",
+                        help="exit 1 if any STALE or OFFLINE transition occurred")
+    parser.add_argument("--explain", action="store_true",
+                        help="list ignored samples with receipt time, sample time and reason")
+    args = parser.parse_args()
+    try:
+        if args.trace == "-":
+            monitor, ignored = replay(sys.stdin, args.timeout)
+        else:
+            with open(args.trace, encoding="utf-8-sig", newline="") as source:
+                monitor, ignored = replay(source, args.timeout)
+    except (ValueError, csv.Error, OSError) as exc:
+        parser.error(str(exc))
+
+    for change in monitor.history:
+        print(f"{change.at:>5}s  {change.state:<8} {change.reason}")
+    if args.explain and monitor.rejections:
+        print("Ignored samples (receipt time followed by reported time)")
+        for item in monitor.rejections:
+            print(f"{item.received:>5}s  {item.sampled:>5}s  {item.reason}")
+    alerts = sum(c.state in {"STALE", "OFFLINE"} for c in monitor.history)
+    print(f"Alerts: {alerts} | Ignored samples: {ignored} | Final: {monitor.state}")
+    return int(args.fail_on_alert and alerts > 0)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
