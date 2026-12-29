@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" role="img" aria-labelledby="title desc">
+<title id="title">How old was the timestamp at each poll?</title>
+<desc id="desc">The 2 minute series peaked at 37 seconds. See the table for both runs.</desc>
+<rect width="1060" height="414" rx="14" fill="#f5f3eb"/>
+<g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">
+<text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>
+<text x="1020" y="45" text-anchor="end" font-size="16">RASPBERRY PI   /   TWO CAPTURES</text>
+<text x="82" y="94" font-size="19" font-weight="600">2 minutes  /  5 polls</text>
+<text x="70" y="325" font-size="15" text-anchor="end">0 s</text>
+<path d="M82 320 h190" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<text x="70" y="265" font-size="15" text-anchor="end">30 s</text>
+<path d="M82 260 h190" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<text x="70" y="205" font-size="15" text-anchor="end">60 s</text>
+<path d="M82 200 h190" stroke="#ad5127" stroke-dasharray="5 3"/>
+<text x="70" y="145" font-size="15" text-anchor="end">90 s</text>
+<path d="M82 140 h190" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<circle cx="82.00" cy="306" r="6" fill="#117766"/>
+<circle cx="129.50" cy="246" r="6" fill="#117766"/>
+<circle cx="177.00" cy="306" r="6" fill="#117766"/>
+<circle cx="224.50" cy="246" r="6" fill="#117766"/>
+<circle cx="272.00" cy="306" r="6" fill="#117766"/>
+<text x="82.0" y="346" text-anchor="middle" font-size="15">0 s</text>
+<text x="177.0" y="346" text-anchor="middle" font-size="15">60 s</text>
+<text x="272.0" y="346" text-anchor="middle" font-size="15">120 s</text>
+<text x="406" y="94" font-size="19" font-weight="600">15 minutes  /  31 polls</text>
+<text x="394" y="325" font-size="15" text-anchor="end">0 s</text>
+<path d="M406 320 h610" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<text x="394" y="265" font-size="15" text-anchor="end">30 s</text>
+<path d="M406 260 h610" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<text x="394" y="205" font-size="15" text-anchor="end">60 s</text>
+<path d="M406 200 h610" stroke="#ad5127" stroke-dasharray="5 3"/>
+<text x="394" y="145" font-size="15" text-anchor="end">90 s</text>
+<path d="M406 140 h610" stroke="#bac7bd" stroke-dasharray="5 3"/>
+<circle cx="406.00" cy="202" r="6" fill="#117766"/>
+<circle cx="426.33" cy="262" r="6" fill="#117766"/>
+<circle cx="446.67" cy="202" r="6" fill="#117766"/>
+<circle cx="467.00" cy="262" r="6" fill="#117766"/>
+<circle cx="487.33" cy="202" r="6" fill="#117766"/>
+<circle cx="507.67" cy="262" r="6" fill="#117766"/>
+<circle cx="528.00" cy="202" r="6" fill="#117766"/>
+<circle cx="548.33" cy="260" r="6" fill="#117766"/>
+<circle cx="568.67" cy="200" r="6" fill="#ad5127"/>
+<circle cx="589.00" cy="260" r="6" fill="#117766"/>
+<circle cx="609.33" cy="200" r="6" fill="#ad5127"/>
+<circle cx="629.67" cy="260" r="6" fill="#117766"/>
+<circle cx="650.00" cy="200" r="6" fill="#ad5127"/>
+<circle cx="670.33" cy="260" r="6" fill="#117766"/>
+<circle cx="690.67" cy="200" r="6" fill="#ad5127"/>
+<circle cx="711.00" cy="260" r="6" fill="#117766"/>
+<circle cx="731.33" cy="200" r="6" fill="#ad5127"/>
+<circle cx="751.67" cy="260" r="6" fill="#117766"/>
+<circle cx="772.00" cy="200" r="6" fill="#ad5127"/>
+<circle cx="792.33" cy="260" r="6" fill="#117766"/>
+<circle cx="812.67" cy="200" r="6" fill="#ad5127"/>
+<circle cx="833.00" cy="260" r="6" fill="#117766"/>
+<circle cx="853.33" cy="200" r="6" fill="#ad5127"/>
+<circle cx="873.67" cy="260" r="6" fill="#117766"/>
+<circle cx="894.00" cy="200" r="6" fill="#ad5127"/>
+<circle cx="914.33" cy="260" r="6" fill="#117766"/>
+<circle cx="934.67" cy="200" r="6" fill="#ad5127"/>
+<circle cx="955.00" cy="260" r="6" fill="#117766"/>
+<circle cx="975.33" cy="200" r="6" fill="#ad5127"/>
+<circle cx="995.67" cy="260" r="6" fill="#117766"/>
+<circle cx="1016.00" cy="200" r="6" fill="#ad5127"/>
+<text x="406.0" y="346" text-anchor="middle" font-size="15">0 s</text>
+<text x="711.0" y="346" text-anchor="middle" font-size="15">450 s</text>
+<text x="1016.0" y="346" text-anchor="middle" font-size="15">900 s</text>
+<text x="35" y="389" font-size="17">Seconds since each run’s first poll. Orange marks readings at least 60 seconds old. No values inferred between polls.</text></g></svg>

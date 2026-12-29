@@ -1,0 +1,38 @@
+from pathlib import Path
+from unittest import TestCase
+import xml.etree.ElementTree as ET
+
+from check import evaluate, freeze, load_polls
+from windows import FILES, stats, chart, deadlines
+
+
+class Windows(TestCase):
+    def test_no_lookahead(self):
+        for path in FILES:
+            for trace in (load_polls(path), freeze(load_polls(path))):
+                for limit in (60,90,120):
+                    points = evaluate(trace, limit)
+                    for k in range(1, len(trace)+1):
+                        self.assertEqual(evaluate(trace[:k],limit),points[:k])
+                        self.assertEqual(points[k-1]["state"] == "STALE",
+                                         trace[k-1].poll_s-trace[k-1].reading_s >= limit)
+
+    def test_same_second_is_not_an_update(self):
+        first = load_polls(FILES[0])[0]
+        trace = [first, first._replace(poll_s=60), first._replace(poll_s=90,reading_s=60)]
+        self.assertEqual([p["state"] for p in evaluate(trace,60)],["FRESH","STALE","FRESH"])
+
+    def test_poll_results_and_timer_events_are_distinct(self):
+        for f,limit,states,events,ties,duration,unresolved in [
+            (FILES[0],60,0,2,0,14,False), (FILES[0],90,0,0,0,0,False),
+            (FILES[1],60,12,16,0,446,True), (FILES[1],90,0,11,11,0,False)]:
+            self.assertEqual(deadlines(f,limit),
+                dict(limit=limit,stale_polls=states,deadlines=events,
+                     same_second_clear=ties,open_at_end=unresolved,modeled_stale_s=duration))
+
+    def test_plot_and_counts(self):
+        body = chart()
+        self.assertEqual(body,Path(FILES[0]).with_name("windows.svg").read_text(encoding="utf8"))
+        self.assertEqual(len(ET.fromstring(body).findall(".//{*}circle")),36)
+        self.assertEqual([stats(p)["first_frozen"] for p in FILES],[97,119])
+        self.assertEqual([stats(p)["after_first_poll"] for p in FILES],[90,60])

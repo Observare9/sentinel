@@ -25,3 +25,31 @@ The last-reading time advanced twice. The largest age I saw **at a poll** was 37
 In the frozen replay I held the first reading time, temperature and humidity constant. I left the five poll times and status flags alone. The 90-second deadline falls between polls. The first poll that can reveal it is at 97 seconds. If you reset the timer every time a poll succeeds, you miss the freeze.
 
 The replay starts an assumed session at zero. The Pi capture contains no broker session history. The separate [message trace](../demo.csv) is entirely synthetic and uses Celsius. No phone alert or hardware fault was tested.
+
+## Fifteen minutes on 28 December 2026
+
+The [second recording](long.csv) used the same exporter and column mapping. All 31 polls returned both measurements and positive collector and serial flags across 900 seconds. The first reading already had 59 seconds on the clock when I polled. I kept that offset in the CSV. Each panel in the [chart](windows.svg) instead starts at its first poll.
+
+| Window | First three poll times | Frozen reading first seen stale | Past 90 s deadline | Since first poll |
+|---|---|---|---|---|
+| 2 minutes | 7, 37, 67 s | 97 s | 7 s | 90 s |
+| 15 minutes | 59, 89, 119 s | 119 s | 29 s | 60 s |
+
+The times in the first two numeric columns start at the first reported reading in each file. The freeze is synthetic. The two ages at the first poll are measured. The exporter timestamps and poll clocks are whole seconds, so events in the same second can be ambiguous. Each decision uses only the rows available at that poll.
+
+Run `python windows.py` from the project root to regenerate the chart and summaries. The separate offline alert preview uses an older rule that expires a timestamp once its age exceeds 120 seconds. This comparison uses a 90-second example with expiry at equality.
+
+## What counts as stale?
+
+A poll result is the state after processing that row. The replay also runs a timer between rows. It expires the last reading **before** it handles a new arrival at the same second.
+
+| Capture | Limit | Stale after poll | Timer expirations | Cleared in same second | Modeled seconds stale |
+|---|---:|---:|---:|---:|---:|
+| Short | 60 s | 0 | 2 | 0 | 14 |
+| Short | 90 s | 0 | 0 | 0 | 0 |
+| Long | 60 s | 12 | 16 | 0 | 446 |
+| Long | 90 s | 0 | 11 | 11 | 0 |
+
+For example, in the longer recording the reading stamped 239 expires at 329 with a 90-second limit. That very poll delivers a timestamp of 299. The timer expires, then the new reading clears it immediately. No time elapses between those two transitions in this model.
+
+The 60-second run ends on a deadline. I stop counting at the last poll and leave that interval open. The modeled seconds describe how long a timer would consider its last known reading stale. They don't measure equipment downtime or count messages sent. Use the poll result to describe what the exporter returned and the timer result to test how an alert policy would behave.

@@ -1,0 +1,74 @@
+"""Compare the two capture windows at the polls. No interpolation or live queries."""
+from pathlib import Path
+
+from check import CAPTURE, evaluate, freeze, load_polls, run
+from compare import summarize
+
+FOLDER = CAPTURE.parent
+FILES = [CAPTURE, FOLDER / "long.csv"]
+
+
+def deadlines(path, limit):
+    node, points = run(load_polls(path), limit)
+    _, transitions, seconds, _ = summarize(node)
+    ties = sum(a.state == "STALE" and a.at == b.at for a,b in zip(node.history,node.history[1:]))
+    return dict(limit=limit, stale_polls=sum(p["state"] == "STALE" for p in points),
+                deadlines=transitions, same_second_clear=ties,
+                open_at_end=(node.state == "STALE"), modeled_stale_s=seconds)
+
+
+def stats(path):
+    polls = load_polls(path)
+    actual = evaluate(polls)
+    held = evaluate(freeze(polls))
+    at_60 = evaluate(polls, 60)
+    hit = next(p["at"] for p in held if p["state"] == "STALE")
+    return dict(rows=len(polls), span=polls[-1].poll_s-polls[0].poll_s,
+                stamps=len({p.reading_s for p in polls}),
+                oldest=max(p["age"] for p in actual),
+                at60=sum(p["state"] == "STALE" for p in at_60),
+                at90=sum(p["state"] == "STALE" for p in actual),
+                first_frozen=hit, lag=hit-90, after_first_poll=hit-polls[0].poll_s)
+
+
+def chart():
+    # Draw only observed ages. Connecting points could imply continuous visibility.
+    svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" '
+           'role="img" aria-labelledby="title desc">',
+           '<title id="title">How old was the timestamp at each poll?</title>',
+           '<desc id="desc">The 2 minute series peaked at 37 seconds. See the table for both runs.</desc>',
+           '<rect width="1060" height="414" rx="14" fill="#f5f3eb"/>',
+           '<g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">',
+           '<text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>',
+           '<text x="1020" y="45" text-anchor="end" font-size="16">RASPBERRY PI   /   TWO CAPTURES</text>']
+    for i,path in enumerate(FILES):
+        x0, width = [(82,190),(406,610)][i]
+        points = evaluate(load_polls(path))
+        start = points[0]["at"]
+        span = points[-1]["at"]-start
+        svg.append(f'<text x="{x0}" y="94" font-size="19" font-weight="600">'
+                   f'{span//60} minutes  /  {len(points)} polls</text>')
+        for age in (0,30,60,90):
+            y=320-2*age
+            svg.append(f'<text x="{x0-12}" y="{y+5}" font-size="15" text-anchor="end">{age} s</text>')
+            stroke = "#ad5127" if age == 60 else "#bac7bd"
+            svg.append(f'<path d="M{x0} {y} h{width}" stroke="{stroke}" stroke-dasharray="5 3"/>')
+        for point in points:
+            x=x0+width*(point["at"]-start)/span
+            y=320-2*point["age"]
+            color = "#ad5127" if point["age"] >= 60 else "#117766"
+            svg.append(f'<circle cx="{x:.2f}" cy="{y}" r="6" fill="{color}"/>')
+        for t in (0, span//2, span):
+            x=x0+width*t/span
+            svg.append(f'<text x="{x}" y="346" text-anchor="middle" font-size="15">{t} s</text>')
+    svg.append('<text x="35" y="389" font-size="17">Seconds since each run’s first poll. '
+               'Orange marks readings at least 60 seconds old. No values inferred between polls.</text></g></svg>')
+    return "\n".join(svg)+"\n"
+
+
+if __name__ == "__main__":
+    for path in FILES:
+        print(path.name, stats(path))
+        for limit in (60,90):
+            print("  timer replay", deadlines(path, limit))
+    (FOLDER / "windows.svg").write_text(chart(), encoding="utf8", newline="\n")
