@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="344" viewBox="0 0 1080 344" role="img" aria-labelledby="title desc">
+<title id="title">When does a silent sensor become stale?</title>
+<desc id="desc">Three simulated replays. The last reading was at 61 seconds. Fresh readings resume at 170 seconds. The 120 second timeout misses the gap. All three runs register a subsequent disconnect at 190 seconds.</desc>
+<rect width="1080" height="344" rx="12" fill="#faf7f0"/>
+<g font-family="Segoe UI, Helvetica, sans-serif" fill="#232927">
+<text x="32" y="38" font-weight="700" font-size="23">Sentinel / Sample freshness</text>
+<text x="1042" y="38" text-anchor="end" font-size="15">SYNTHETIC TRACE  /  240 s</text>
+<text x="32" y="75" font-size="16">Timeout</text>
+<rect x="154" y="62" width="14" height="14" fill="#b4ada0"/>
+<text x="176" y="75" font-size="15">Waiting</text>
+<rect x="300" y="62" width="14" height="14" fill="#19705d"/>
+<text x="322" y="75" font-size="15">Fresh</text>
+<rect x="446" y="62" width="14" height="14" fill="#d88c28"/>
+<text x="468" y="75" font-size="15">Stale</text>
+<rect x="592" y="62" width="14" height="14" fill="#bb3e38"/>
+<text x="614" y="75" font-size="15">Offline</text>
+<text x="32" y="143" font-size="19" font-weight="600">60 s</text>
+<rect x="154.0" y="119" width="3.7" height="36" fill="#b4ada0"/>
+<rect x="157.7" y="119" width="444.0" height="36" fill="#19705d"/>
+<rect x="601.7" y="119" width="181.3" height="36" fill="#d88c28"/>
+<text x="692.4" y="143" text-anchor="middle" font-size="16" font-weight="700">49 s</text>
+<rect x="783.0" y="119" width="74.0" height="36" fill="#19705d"/>
+<rect x="857.0" y="119" width="74.0" height="36" fill="#bb3e38"/>
+<rect x="931.0" y="119" width="18.5" height="36" fill="#b4ada0"/>
+<rect x="949.5" y="119" width="92.5" height="36" fill="#19705d"/>
+<text x="32" y="199" font-size="19" font-weight="600">90 s</text>
+<rect x="154.0" y="175" width="3.7" height="36" fill="#b4ada0"/>
+<rect x="157.7" y="175" width="555.0" height="36" fill="#19705d"/>
+<rect x="712.7" y="175" width="70.3" height="36" fill="#d88c28"/>
+<text x="747.9" y="199" text-anchor="middle" font-size="16" font-weight="700">19 s</text>
+<rect x="783.0" y="175" width="74.0" height="36" fill="#19705d"/>
+<rect x="857.0" y="175" width="74.0" height="36" fill="#bb3e38"/>
+<rect x="931.0" y="175" width="18.5" height="36" fill="#b4ada0"/>
+<rect x="949.5" y="175" width="92.5" height="36" fill="#19705d"/>
+<text x="32" y="255" font-size="19" font-weight="600">120 s</text>
+<rect x="154.0" y="231" width="3.7" height="36" fill="#b4ada0"/>
+<rect x="157.7" y="231" width="699.3" height="36" fill="#19705d"/>
+<rect x="857.0" y="231" width="74.0" height="36" fill="#bb3e38"/>
+<rect x="931.0" y="231" width="18.5" height="36" fill="#b4ada0"/>
+<rect x="949.5" y="231" width="92.5" height="36" fill="#19705d"/>
+<text x="379.70000000000005" y="107" text-anchor="middle" font-size="15">Last sample</text>
+<path d="M379.70000000000005 111v164" stroke="#172725" stroke-dasharray="4 3"/>
+<text x="783.0" y="107" text-anchor="middle" font-size="15">Resumes</text>
+<path d="M783.0 111v164" stroke="#172725" stroke-dasharray="4 3"/>
+<text x="154.0" y="294" font-size="15" text-anchor="middle">0s</text>
+<text x="379.70000000000005" y="294" font-size="15" text-anchor="middle">61s</text>
+<text x="601.7" y="294" font-size="15" text-anchor="middle">121s</text>
+<text x="712.7" y="294" font-size="15" text-anchor="middle">151s</text>
+<text x="783.0" y="294" font-size="15" text-anchor="middle">170s</text>
+<text x="857.0" y="294" font-size="15" text-anchor="middle">190s</text>
+<text x="949.5" y="294" font-size="15" text-anchor="middle">215s</text>
+<text x="1042.0" y="294" font-size="15" text-anchor="middle">240s</text>
+<text x="32" y="325" font-size="16">Amber labels show time spent stale before recovery. The later disconnect lasts 20 seconds in every run.</text></g></svg>

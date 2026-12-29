@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 from compare import summarize
+from plot_demo import render
 from sentinel import Monitor, replay
 
 ROOT = Path(__file__).resolve().parent
@@ -153,6 +154,9 @@ class TraceTests(unittest.TestCase):
         node.observe(12, "offline")
         node.observe(30, "tick")
         self.assertEqual(summarize(node), (10, 1, 2, 1))
+
+    def test_chart_matches_fixture(self):
+        self.assertEqual(render(), (ROOT / "timeline.svg").read_text(encoding="utf-8"))
 
     def test_bad_comparison_does_not_print_partial_results(self):
         run = subprocess.run([sys.executable, "compare.py", "demo.csv", "60", "0"],
