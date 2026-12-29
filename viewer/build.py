@@ -1,0 +1,21 @@
+"""Build a single offline page. JavaScript only selects precomputed results."""
+
+import json
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent))
+from check import evaluate, freeze, load_polls
+
+
+def build():
+    trace = load_polls()
+    runs = {limit: [evaluate(trace, limit), evaluate(freeze(trace), limit)]
+            for limit in (60, 90, 120)}
+    template = (HERE / "view.html").read_text(encoding="utf-8")
+    return template.replace("/*DATA*/null", json.dumps(runs, separators=(",", ":"), allow_nan=False))
+
+
+if __name__ == "__main__":
+    Path("Sentinel.html").write_text(build(), encoding="utf-8", newline="\n")

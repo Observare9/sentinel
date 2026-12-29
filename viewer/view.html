@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Sentinel · Five polls</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f5f3eb;color:#17332f;font:17px/1.52 system-ui,sans-serif}
+main{max-width:980px;margin:auto;padding:3.5vw 5vw}
+header,nav,.legend,footer{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header,footer{font: bold 12px/1.5 ui-monospace,monospace;letter-spacing:.09em;border-bottom:1px solid #9caea5;padding:14px 0}
+header strong{font-size:18px;letter-spacing:.15em}
+h1{font:500 clamp(38px,6vw,65px)/1.05 Georgia,serif;letter-spacing:-.04em;margin:36px 0 16px}
+p{max-width:720px;margin:10px 0 24px}
+nav{margin:25px 0 18px;font-size:15px}
+button{border:1px solid #819891;background:none;color:inherit;font:inherit;padding:8px 15px;border-radius:5px;cursor:pointer}
+button[aria-pressed=true]{background:#17332f;color:white}
+button:focus-visible{outline:3px solid #bd632c;outline-offset:2px}
+section{border:1px solid #bdc8c0;background:#fffef9;padding:20px 24px;border-radius:9px}
+.legend{font-size:14px;justify-content:start;gap:22px}
+i{display:inline-block;width:12px;height:12px;background:#167867;margin-right:7px}
+.sim{background:#99501e}
+svg{width:100%;display:block;margin-top:10px;font:16px ui-monospace,monospace}
+#finding{margin:0;border-top:1px solid #dce1da;padding-top:14px;font-size:16px}
+table{width:100%;margin:20px 0;border-collapse:collapse;text-align:right;font:15px/1.4 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+caption{text-align:left;font:600 16px/1.5 system-ui;margin-bottom:10px}
+th,td{padding:10px 4px;border-bottom:1px solid #ccd6cb}
+th:first-child,td:first-child{text-align:left}
+th{font:600 14px system-ui}
+strong.stale{color:#8b3916}
+footer{border:0;border-top:1px solid #9caea5;margin-top:32px}
+small{display:block;font-size:14px;color:#425851}
+@media(max-width:600px){main{padding:12px 4vw}section{padding:14px}th,td{font-size:12px;padding:9px 2px}.legend{font-size:12px;gap:10px}svg{font-size:23px}header{font-size:10px}#finding{font-size:14px}}
+</style>
+<main>
+<header><strong>SENTINEL</strong><span>01 &nbsp; / &nbsp; RASPBERRY PI &nbsp; · &nbsp; 26 DEC 2026</span></header>
+<h1>Five replies. Three timestamps.</h1>
+<p>I checked the exporter on my Raspberry Pi every 30 seconds for two minutes. What would I see if it kept returning the first reading?</p>
+<nav aria-label="Choose expiry"><b>Flag a reading when its age reaches</b>
+<div><button data-limit="60">60 s</button> <button data-limit="90">90 s</button> <button data-limit="120">120 s</button></div></nav>
+<section>
+<div class="legend"><span><i></i>Pi capture</span><span><i class="sim"></i>Simulated freeze</span></div>
+<svg viewBox="0 0 760 286" role="img" aria-label="Timestamp age at five polls in seconds. Exact data in the table below."></svg>
+<p id="finding" aria-live="polite">Build this page with python viewer/build.py to load the data.</p>
+</section>
+<table><caption>Age at each poll, in seconds</caption>
+<thead><tr><th>Poll</th><th>Pi stamp</th><th>Pi age</th><th>Frozen age</th><th>Frozen state</th></tr></thead><tbody></tbody></table>
+<small>The first reported reading sets time zero. The first poll came seven seconds later. Both runs use the same poll times. The brown bars hold the first timestamp and values constant. The status comes from an offline rule applied to each run. The capture alone can’t establish physical sensor health.</small>
+<footer><span>OBSERVARE9 &nbsp; / &nbsp; SENTINEL</span><span>OFFLINE REPLAY &nbsp; · &nbsp; 120 SECONDS</span></footer>
+</main>
+<script>
+const runs = /*DATA*/null;
+function render(limit) {
+  const [pi, held] = runs[limit];
+  const hit = held.find(p => p.state === 'STALE');
+  const count = pi.filter(p => p.state === 'STALE').length;
+  const y = age => 239 - 1.62 * age;
+  const chart = [];
+  for (const tick of [0, 30, 60, 90, 120]) {
+    chart.push('<path stroke="#dce1da" d="M62 '+y(tick)+' H746"/>',
+               '<text fill="#425851" x="49" y="'+(y(tick)+6)+'" text-anchor="end">'+tick+'</text>');
+  }
+  const body = document.querySelector('tbody');
+  body.replaceChildren();
+  pi.forEach((p, index) => {
+    const h = held[index], x = 127 + 137 * index;
+    chart.push('<rect x="'+(x-40)+'" y="'+y(p.age)+'" width="38" height="'+(239-y(p.age))+'" fill="#167867"/>',
+               '<rect x="'+(x+2)+'" y="'+y(h.age)+'" width="38" height="'+(239-y(h.age))+'" fill="#99501e"/>',
+               '<text x="'+x+'" y="273" text-anchor="middle" fill="#17332f">'+p.at+'s</text>');
+    const row = body.insertRow();
+    for (const value of [p.at, p.stamp, p.age, h.age]) row.insertCell().textContent = value;
+    const tag = document.createElement('strong');
+    tag.textContent = h.state;
+    tag.className = h.state.toLowerCase();
+    row.insertCell().append(tag);
+  });
+  chart.push('<path d="M62 '+y(limit)+' H746" stroke="#17332f" stroke-width="3" stroke-dasharray="7 5"/>');
+  document.querySelector('svg').innerHTML = chart.join('');
+  document.querySelector('#finding').textContent = 'The Pi capture has '+count+' stale polls. ' +
+    (hit ? 'The frozen reading reaches the limit at '+limit+' s. The first poll to see it is at '+hit.at+' s.'
+         : 'The frozen reading stays within the limit at all five polls.');
+  for (const b of document.querySelectorAll('button')) b.setAttribute('aria-pressed', Number(b.dataset.limit) === limit);
+}
+if (runs) {
+  for (const b of document.querySelectorAll('button')) b.onclick = () => render(Number(b.dataset.limit));
+  render(90);
+}
+</script>
+</html>
