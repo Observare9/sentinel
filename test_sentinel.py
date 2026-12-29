@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 
+from compare import summarize
 from sentinel import Monitor, replay
 
 ROOT = Path(__file__).resolve().parent
@@ -130,6 +131,35 @@ class TraceTests(unittest.TestCase):
                              cwd=ROOT, capture_output=True, text=True)
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout.splitlines()[-1], "Alerts: 0 | Ignored samples: 0 | Final: FRESH")
+
+    def test_published_comparison(self):
+        for seconds, expected in [(60, (121, 1, 49, 1)), (90, (151, 1, 19, 1)),
+                                  (120, (None, 0, 0, 1))]:
+            with self.subTest(timeout=seconds), (ROOT / "demo.csv").open() as trace:
+                node, ignored = replay(trace, seconds)
+                self.assertEqual(summarize(node), expected)
+                self.assertEqual(ignored, 2)
+
+    def test_multiple_gaps_with_incomplete_recovery(self):
+        node = Monitor(timeout=10)
+        node.observe(0, "online")
+        node.observe(13, "sample", 13, 19)
+        node.observe(30, "tick")
+        self.assertEqual(summarize(node), (10, 2, 10, 0))
+
+    def test_disconnect_stops_accumulating_stale_time(self):
+        node = Monitor(timeout=10)
+        node.observe(0, "online")
+        node.observe(12, "offline")
+        node.observe(30, "tick")
+        self.assertEqual(summarize(node), (10, 1, 2, 1))
+
+    def test_bad_comparison_does_not_print_partial_results(self):
+        run = subprocess.run([sys.executable, "compare.py", "demo.csv", "60", "0"],
+                             cwd=ROOT, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("timeout must be positive", run.stderr)
 
     def test_example(self):
         with (ROOT / "demo.csv").open() as trace:
