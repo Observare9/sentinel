@@ -3,7 +3,7 @@ from unittest import TestCase
 import xml.etree.ElementTree as ET
 
 from check import evaluate, freeze, load_polls
-from windows import FILES, stats, chart, deadlines
+from windows import FILES, stats, chart, deadlines, phases, FOLDER
 
 
 class Windows(TestCase):
@@ -36,3 +36,17 @@ class Windows(TestCase):
         self.assertEqual(len(ET.fromstring(body).findall(".//{*}circle")),36)
         self.assertEqual([stats(p)["first_frozen"] for p in FILES],[97,119])
         self.assertEqual([stats(p)["after_first_poll"] for p in FILES],[90,60])
+
+    def test_equal_start_offsets(self):
+        data=load_polls(FOLDER/"fast.csv")
+        self.assertEqual(len(data),97)
+        self.assertEqual(data[-1].poll_s-data[0].poll_s,480)
+        # Re-group as 16 blocks instead of taking every sixth element.
+        blocks=[data[start:start+6] for start in range(0,96,6)]
+        got=phases()
+        self.assertEqual(len(got),6)
+        for i, aligned in enumerate(zip(*blocks)):
+            ages=[p.poll_s-p.reading_s for p in aligned]
+            self.assertEqual(len(ages),16)
+            self.assertEqual(got[i],(5*i,min(ages),max(ages),
+                             sum(a>=60 for a in ages),sum(a>=90 for a in ages)))

@@ -31,6 +31,20 @@ def stats(path):
                 first_frozen=hit, lag=hit-90, after_first_poll=hit-polls[0].poll_s)
 
 
+def phases():
+    """Start every sixth poll at a different offset. Leave the endpoint out."""
+    polls = load_polls(FOLDER / "fast.csv")
+    if len(polls) != 97:
+        raise ValueError("expected the full 97-poll trace")
+    summary = []
+    for i in range(6):
+        group = polls[i:96:6]
+        ages = [p.poll_s - p.reading_s for p in group]
+        summary.append((group[0].poll_s-polls[0].poll_s, min(ages), max(ages),
+                        sum(a >= 60 for a in ages), sum(a >= 90 for a in ages)))
+    return summary
+
+
 def chart():
     # Draw only observed ages. Connecting points could imply continuous visibility.
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" '
@@ -71,4 +85,8 @@ if __name__ == "__main__":
         print(path.name, stats(path))
         for limit in (60,90):
             print("  timer replay", deadlines(path, limit))
+    if (FOLDER / "fast.csv").exists():
+        print("offset_s min_age_s max_age_s at60 at90")
+        for row in phases():
+            print(*row)
     (FOLDER / "windows.svg").write_text(chart(), encoding="utf8", newline="\n")

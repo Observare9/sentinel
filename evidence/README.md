@@ -53,3 +53,20 @@ A poll result is the state after processing that row. The replay also runs a tim
 For example, in the longer recording the reading stamped 239 expires at 329 with a 90-second limit. That very poll delivers a timestamp of 299. The timer expires, then the new reading clears it immediately. No time elapses between those two transitions in this model.
 
 The 60-second run ends on a deadline. I stop counting at the last poll and leave that interval open. The modeled seconds describe how long a timer would consider its last known reading stale. They don't measure equipment downtime or count messages sent. Use the poll result to describe what the exporter returned and the timer result to test how an alert policy would behave.
+
+## Six views of one recording
+
+I took [97 polls](fast.csv) at five-second intervals over eight minutes. The sensor stayed connected. The exporter and serial flag reported up at all 97 polls. The planned unplug test is still open.
+
+To see how much the polling schedule matters, I kept every sixth row, starting at six different offsets. The first 96 rows split evenly into six sets of 16. I left the last row in the file and out of this comparison.
+
+| Start offset | Youngest | Oldest | Age ≥ 60 s | Age ≥ 90 s |
+|---:|---:|---:|---:|---:|
+| 0 s | 8 s | 42 s | 0 | 0 |
+| 5 s | 13 s | 47 s | 0 | 0 |
+| 10 s | 18 s | 52 s | 0 | 0 |
+| 15 s | 23 s | 57 s | 0 | 0 |
+| 20 s | 28 s | 62 s | 1 | 0 |
+| 25 s | 3 s | 37 s | 0 | 0 |
+
+The oldest age you would see ranges from 37 to 62 seconds depending on which row you start with. These slices reuse a single recording. They show what each schedule would have observed if we discarded the other replies. They do not test how a real device behaves under different request loads. Run `python windows.py` to reproduce the table.
