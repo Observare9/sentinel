@@ -1,0 +1,7 @@
+__pycache__/
+Sentinel.html
+bench/*.obj
+bench/*.o
+bench/run
+bench/run.exe
+bench/trial.jsonl
