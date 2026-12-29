@@ -1,0 +1,74 @@
+"""Check the host simulator's JSON lines against the first part of demo.csv."""
+
+import csv
+import json
+import sys
+from decimal import Decimal
+from pathlib import Path
+
+
+def unique_fields(pairs):
+    row = dict(pairs)
+    if len(row) != len(pairs):
+        raise ValueError("duplicate JSON field")
+    return row
+
+
+def check(events):
+    if len(events) != 25:
+        raise ValueError("expected 25 messages")
+    base = {"boot", "session", "seq", "event", "uptime_ms", "source"}
+    prev = (-1, -1)
+    seq = 0
+    # On a tie, the driver announces a resume before a sample, then a heartbeat.
+    priority = {"online": 0, "pause": 0, "resume": 0, "sample": 1, "heartbeat": 2}
+    for e in events:
+        if type(e) is not dict or type(e.get("event")) is not str or e["event"] not in priority:
+            raise ValueError("unknown message")
+        kind = e["event"]
+        fields = base | {"sampled_ms", "temp_c"} if kind == "sample" else base
+        if e.keys() != fields or e["source"] != "synthetic" or e["boot"] != "0" * 16:
+            raise ValueError("unexpected fields or origin")
+        if any(type(e[k]) is not int for k in fields & {"session", "seq", "uptime_ms", "sampled_ms"}):
+            raise ValueError("expected integer counters")
+        key = (e["uptime_ms"], priority[kind])
+        if key <= prev or e["session"] != 1:
+            raise ValueError("unexpected event order or session")
+        prev = key
+        if kind == "sample":
+            if type(e["temp_c"]) not in (float, Decimal):
+                raise ValueError("expected numeric temperature")
+            seq = e["seq"]
+        if e["seq"] != seq:
+            raise ValueError("message sequence differs from last conversion")
+    for kind, seconds in {"heartbeat": range(10, 171, 10), "pause": [91],
+                          "resume": [170], "online": [0]}.items():
+        if [e["uptime_ms"] for e in events if e["event"] == kind] != [s*1000 for s in seconds]:
+            raise ValueError(f"unexpected {kind} cadence")
+    samples = [e for e in events if e["event"] == "sample"]
+    if len(events) != 25 or [e["seq"] for e in samples] != [1, 2, 3, 3, 4]:
+        raise ValueError("unexpected sequence or extra events")
+    actual = [(e["uptime_ms"], e["sampled_ms"], Decimal(str(e["temp_c"]))) for e in samples]
+    with Path(__file__).resolve().parents[1].joinpath("demo.csv").open() as f:
+        expected = [(int(r["received_s"])*1000, int(r["sampled_s"])*1000, Decimal(r["temp_c"]))
+                    for r in csv.DictReader(f) if r["event"] == "sample" and int(r["received_s"]) <= 170]
+    if actual != expected:
+        raise ValueError("sample times or temperatures differ from demo.csv")
+
+
+def read_trace(stream):
+    for _ in range(25):
+        line = stream.readline(258)
+        if not line or len(line) > 257:
+            raise ValueError("missing or oversized message")
+        yield json.loads(line, parse_float=Decimal, object_pairs_hook=unique_fields)
+    if stream.read(1):
+        raise ValueError("extra message")
+
+
+if __name__ == "__main__":
+    try:
+        check(list(read_trace(sys.stdin.buffer)))
+    except (ValueError, ArithmeticError) as error:
+        sys.exit(str(error))
+    print("5 matching sample messages, 17 heartbeats, 1 cached reading")
