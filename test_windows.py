@@ -1,3 +1,6 @@
+import io
+import runpy
+from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
@@ -57,6 +60,16 @@ class Windows(TestCase):
             root = ET.fromstring(chart())
         self.assertEqual(len(root.findall(".//{*}circle")), 2)
         self.assertIn("1 poll at 0 seconds", root.find("{*}desc").text)
+
+    def test_one_snapshot_per_capture_for_table_timers_and_plot(self):
+        output = io.StringIO()
+        with patch("check.load_polls", wraps=load_polls) as read, \
+                patch.object(Path, "write_text") as write, redirect_stdout(output):
+            runpy.run_module("windows", run_name="__main__")
+        self.assertCountEqual([call.args[0] for call in read.call_args_list],
+                              [*FILES, FOLDER / "fast.csv"])
+        self.assertIn("long.csv", output.getvalue())
+        write.assert_called_once_with(chart(), encoding="utf8", newline="\n")
 
     def test_plot_and_counts(self):
         body = chart()

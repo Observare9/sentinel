@@ -9,7 +9,11 @@ FILES = [CAPTURE, FOLDER / "long.csv"]
 
 
 def deadlines(path, limit):
-    node, points = run(load_polls(path), limit)
+    return _deadlines(load_polls(path), limit)
+
+
+def _deadlines(polls, limit):
+    node, points = run(polls, limit)
     _, transitions, seconds, _ = summarize(node)
     ties = sum(a.state == "STALE" and a.at == b.at for a,b in zip(node.history,node.history[1:]))
     return dict(limit=limit, stale_polls=sum(p["state"] == "STALE" for p in points),
@@ -18,7 +22,10 @@ def deadlines(path, limit):
 
 
 def stats(path):
-    polls = load_polls(path)
+    return _stats(load_polls(path))
+
+
+def _stats(polls):
     actual = evaluate(polls)
     held = evaluate(freeze(polls))
     at_60 = evaluate(polls, 60)
@@ -50,6 +57,10 @@ def phases():
 
 
 def chart():
+    return _chart([load_polls(path) for path in FILES])
+
+
+def _chart(captures):
     # Draw only observed ages. Connecting points could imply continuous visibility.
     descriptions = []
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" '
@@ -59,9 +70,9 @@ def chart():
            '<g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">',
            '<text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>',
            '<text x="1020" y="45" text-anchor="end" font-size="16">RASPBERRY PI   /   TWO CAPTURES</text>']
-    for i,path in enumerate(FILES):
+    for i, polls in enumerate(captures):
         x0, width = [(82,190),(406,610)][i]
-        points = evaluate(load_polls(path))
+        points = evaluate(polls)
         start = points[0]["at"]
         span = points[-1]["at"]-start
         duration = f"{span} seconds" if span % 60 else f"{span//60} minutes"
@@ -92,12 +103,14 @@ def chart():
 
 
 if __name__ == "__main__":
-    for path in FILES:
-        print(path.name, stats(path))
-        for limit in (60,90):
-            print("  timer replay", deadlines(path, limit))
-    if (FOLDER / "fast.csv").exists():
+    captures = [load_polls(path) for path in FILES]
+    offsets = phases() if (FOLDER / "fast.csv").exists() else []
+    for path, polls in zip(FILES, captures):
+        print(path.name, _stats(polls))
+        for limit in (60, 90):
+            print("  timer replay", _deadlines(polls, limit))
+    if offsets:
         print("offset_s min_age_s max_age_s at60 at90")
-        for row in phases():
+        for row in offsets:
             print(*row)
-    (FOLDER / "windows.svg").write_text(chart(), encoding="utf8", newline="\n")
+    (FOLDER / "windows.svg").write_text(_chart(captures), encoding="utf8", newline="\n")
