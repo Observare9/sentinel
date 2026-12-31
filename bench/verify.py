@@ -49,6 +49,9 @@ def check(events):
     if len(events) != 25 or [e["seq"] for e in samples] != [1, 2, 3, 3, 4]:
         raise ValueError("unexpected sequence or extra events")
     actual = [(e["uptime_ms"], e["sampled_ms"], Decimal(str(e["temp_c"]))) for e in samples]
+    # Check the repeat independently of the CSV used to illustrate it.
+    if actual[3][1:] != actual[2][1:] or actual[3][0] <= actual[3][1]:
+        raise ValueError("sequence 3 must repeat the cached timestamp and temperature")
     with Path(__file__).resolve().parents[1].joinpath("demo.csv").open() as f:
         expected = [(int(r["received_s"])*1000, int(r["sampled_s"])*1000, Decimal(r["temp_c"]))
                     for r in csv.DictReader(f) if r["event"] == "sample" and int(r["received_s"]) <= 170]
