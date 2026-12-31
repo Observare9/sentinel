@@ -51,6 +51,28 @@ void check_modes(bench_mode_t mode) {
     require(b.sampled_ms == (steady ? 151000u : 170000u));
 }
 
+// A failed write must stop the tick, even when more events are due.
+struct OutputLimit {
+    unsigned calls{}, fail_at{};
+};
+
+bool fail_write(const char *, void *context) {
+    auto &output = *static_cast<OutputLimit *>(context);
+    return ++output.calls != output.fail_at;
+}
+
+void check_write_failures() {
+    // Fail each of the 25 messages in turn, including the three at 170 s.
+    for (unsigned n = 1; n <= 25; ++n) {
+        bench_t b{};
+        OutputLimit out{0, n};
+        bool ok = bench_start(&b, 0, BENCH_REPEAT, fail_write, &out);
+        for (unsigned ms = 1000; ok && ms <= 170000; ms += 1000)
+            ok = bench_tick(&b, ms, fail_write, &out);
+        require(!ok && out.calls == n);
+    }
+}
+
 // A late loop iteration must never turn the cached conversion into a new one.
 void check_jitter(std::uint64_t origin, std::uint64_t step) {
     bench_t b{};
@@ -72,6 +94,7 @@ void check_jitter(std::uint64_t origin, std::uint64_t step) {
 
 int main() {
     try {
+        check_write_failures();
         for (auto mode : {BENCH_STEADY, BENCH_PAUSE, BENCH_REPEAT}) check_modes(mode);
         for (auto step : {1u, 17u, 113u, 997u}) {
             check_jitter(0, step);
