@@ -1,7 +1,9 @@
 """Checks for the synthetic trial that run without a C compiler."""
 
 import io
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from bench.verify import check, read_trace
@@ -30,6 +32,8 @@ class BenchTests(unittest.TestCase):
     def test_reader_identifies_the_bad_message_in_a_batch(self):
         for bad, reason in [(b"", "missing"), (b"x" * 258, "oversized"),
                             (b'{"seq":3,"seq":4}\n', "duplicate"), (b"{\n", "invalid JSON"),
+                            (b'{"temp_c":NaN}\n', "invalid JSON"),
+                            (b'{"temp_c":Infinity}\n', "invalid JSON"),
                             (b'\xff\n', "invalid JSON")]:
             with self.subTest(reason=reason):
                 stream = io.BytesIO(b"{}\n" * 18 + bad)
@@ -39,6 +43,23 @@ class BenchTests(unittest.TestCase):
     def test_reader_rejects_trailing_data(self):
         with self.assertRaisesRegex(ValueError, "message 26"):
             list(read_trace(io.BytesIO(b"{}\n" * 26)))
+
+    def test_demo_export_with_utf8_signature(self):
+        data = Path(__file__).with_name("demo.csv").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as folder:
+            demo = Path(folder) / "demo.csv"
+            demo.write_text(data, encoding="utf-8-sig")
+            with patch("bench.verify.__file__", str(demo.parent / "bench" / "verify.py")):
+                check(trial())
+
+    def test_bad_reference_csv_identifies_the_line(self):
+        header = "received_s,event,sampled_s,temp_c\n"
+        for bad in ("1,sample,1", "1,sample,1,22.1,extra", "1,sample,1,oops",
+                    "1,sample,1,Infinity", '1,sample,1,"22.1'):
+            with self.subTest(row=bad), patch("bench.verify.Path.open",
+                                               return_value=io.StringIO(header + bad)):
+                with self.assertRaisesRegex(ValueError, "demo.csv line 2"):
+                    check(trial())
 
     def test_complete_trial(self):
         check(trial())

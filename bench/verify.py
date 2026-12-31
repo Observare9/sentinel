@@ -52,11 +52,33 @@ def check(events):
     # Check the repeat independently of the CSV used to illustrate it.
     if actual[3][1:] != actual[2][1:] or actual[3][0] <= actual[3][1]:
         raise ValueError("sequence 3 must repeat the cached timestamp and temperature")
-    with Path(__file__).resolve().parents[1].joinpath("demo.csv").open() as f:
-        expected = [(int(r["received_s"])*1000, int(r["sampled_s"])*1000, Decimal(r["temp_c"]))
-                    for r in csv.DictReader(f) if r["event"] == "sample" and int(r["received_s"]) <= 170]
+    demo = Path(__file__).resolve().parents[1] / "demo.csv"
+    with demo.open(encoding="utf-8-sig", newline="") as f:
+        expected = list(reference_samples(f))
     if actual != expected:
         raise ValueError("sample times or temperatures differ from demo.csv")
+
+
+def reference_samples(stream):
+    rows = csv.reader(stream, strict=True)
+    try:
+        if next(rows, None) != ["received_s", "event", "sampled_s", "temp_c"]:
+            raise ValueError("unexpected columns")
+        for received, event, sampled, temp in rows:
+            if event != "sample":
+                continue
+            at = int(received)
+            if at <= 170:
+                value = Decimal(temp)
+                if not value.is_finite():
+                    raise ValueError("non-finite temperature")
+                yield at * 1000, int(sampled) * 1000, value
+    except (ValueError, ArithmeticError, csv.Error) as exc:
+        raise ValueError(f"demo.csv line {rows.line_num or 1}: invalid reference data") from exc
+
+
+def reject_constant(value):
+    raise ValueError("invalid JSON number")
 
 
 def read_trace(stream):
@@ -67,7 +89,8 @@ def read_trace(stream):
         if len(line) > 257:
             raise ValueError(f"message {number}: oversized")
         try:
-            record = json.loads(line, parse_float=Decimal, object_pairs_hook=unique_fields)
+            record = json.loads(line, parse_float=Decimal, parse_constant=reject_constant,
+                                object_pairs_hook=unique_fields)
         except (json.JSONDecodeError, UnicodeError, ArithmeticError) as exc:
             raise ValueError(f"message {number}: invalid JSON") from exc
         except ValueError as exc:
@@ -80,6 +103,6 @@ def read_trace(stream):
 if __name__ == "__main__":
     try:
         check(list(read_trace(sys.stdin.buffer)))
-    except (ValueError, ArithmeticError) as error:
+    except (ValueError, ArithmeticError, OSError) as error:
         sys.exit(str(error))
     print("5 matching sample messages, 17 heartbeats, 1 cached reading")
