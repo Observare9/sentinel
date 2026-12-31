@@ -37,6 +37,9 @@ def phases():
     polls = load_polls(FOLDER / "fast.csv")
     if len(polls) != 97:
         raise ValueError("expected the full 97-poll trace")
+    for i, poll in enumerate(polls):
+        if poll.poll_s != polls[0].poll_s + 5 * i:
+            raise ValueError(f"poll {i + 1} falls outside the five-second schedule")
     summary = []
     for i in range(6):
         group = polls[i:96:6]

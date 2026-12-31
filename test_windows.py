@@ -48,6 +48,14 @@ class Windows(TestCase):
         self.assertEqual([stats(p)["first_frozen"] for p in FILES],[97,119])
         self.assertEqual([stats(p)["after_first_poll"] for p in FILES],[90,60])
 
+    def test_phase_comparison_rejects_a_shifted_poll(self):
+        data = load_polls(FOLDER / "fast.csv")
+        # Count and total span are unchanged, but two adjacent intervals are wrong.
+        data[44] = data[44]._replace(poll_s=data[44].poll_s + 1)
+        with patch("windows.load_polls", return_value=data):
+            with self.assertRaisesRegex(ValueError, "poll 45"):
+                phases()
+
     def test_equal_start_offsets(self):
         data=load_polls(FOLDER/"fast.csv")
         self.assertEqual(len(data),97)
