@@ -98,12 +98,23 @@ class Monitor:
 HEADER = ["received_s", "event", "sampled_s", "temp_c"]
 
 
+def csv_rows(source: TextIO):
+    """Keep the physical line number even when a quoted field spans lines."""
+    reader = csv.reader(source, strict=True)
+    try:
+        for row in reader:
+            yield reader.line_num, row
+    except csv.Error as exc:
+        raise ValueError(f"line {reader.line_num}: {exc}") from exc
+
+
 def replay(source: TextIO, timeout: int = 90) -> tuple[Monitor, int]:
-    rows = csv.reader(source, strict=True)
-    if next(rows, None) != HEADER:
+    rows = csv_rows(source)
+    if next(rows, (0, None))[1] != HEADER:
         raise ValueError("expected header " + ",".join(HEADER))
     monitor = Monitor(timeout)
-    for row in rows:
+    line = None
+    for line, row in rows:
         try:
             received, event, sampled, value = row
             monitor.observe(
@@ -112,8 +123,8 @@ def replay(source: TextIO, timeout: int = 90) -> tuple[Monitor, int]:
                 float(value) if value else None,
             )
         except ValueError as exc:
-            raise ValueError(f"line {rows.line_num}: {exc}") from exc
-    if rows.line_num == 1:
+            raise ValueError(f"line {line}: {exc}") from exc
+    if line is None:
         raise ValueError("expected at least one event after the header")
     return monitor, len(monitor.rejections)
 

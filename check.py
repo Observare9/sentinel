@@ -1,11 +1,10 @@
 """Put the five Pi polls beside a simulated frozen reading."""
 
-import csv
 import math
 from pathlib import Path
 from typing import NamedTuple
 
-from sentinel import Monitor
+from sentinel import Monitor, csv_rows
 
 CAPTURE = Path(__file__).with_name("evidence") / "pi.csv"
 
@@ -21,13 +20,16 @@ class Poll(NamedTuple):
 
 def load_polls(path=CAPTURE):
     with path.open(encoding="utf-8", newline="") as stream:
-        rows = csv.reader(stream, strict=True)
-        if next(rows, None) != list(Poll._fields):
+        rows = csv_rows(stream)
+        if next(rows, (0, None))[1] != list(Poll._fields):
             raise ValueError("wrong capture columns")
         polls = []
-        for i, row in enumerate(rows, 2):
-            at, stamp, temp, rh, collector, usb = row
-            p = Poll(int(at), int(stamp), float(temp), float(rh), int(collector), int(usb))
+        for i, row in rows:
+            try:
+                at, stamp, temp, rh, collector, usb = row
+                p = Poll(int(at), int(stamp), float(temp), float(rh), int(collector), int(usb))
+            except ValueError as exc:
+                raise ValueError(f"line {i}: invalid poll ({exc})") from exc
             if not (0 <= p.reading_s <= p.poll_s and 0 <= p.humidity_pct <= 100
                     and math.isfinite(p.temperature_f) and p.collector == p.usb == 1):
                 raise ValueError(f"row {i} is outside the healthy-capture format")

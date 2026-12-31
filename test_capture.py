@@ -53,6 +53,16 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual([p["state"] for p in evaluate(probes)],
                          ["FRESH", "FRESH", "STALE", "STALE"])
 
+    def test_bad_poll_reports_the_source_line(self):
+        header, first, *_ = CAPTURE.read_text().splitlines()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "input.csv"
+            for bad in ["37,0", "37,0,bad,25,1,1", '37,0,"20,25,1,1']:
+                with self.subTest(row=bad):
+                    path.write_text(f"{header}\n{first}\n{bad}\n")
+                    with self.assertRaisesRegex(ValueError, "line 3:"):
+                        load_polls(path)
+
     def test_bad_inputs(self):
         header, row, *_ = CAPTURE.read_text().splitlines()
         with tempfile.TemporaryDirectory() as d:

@@ -174,6 +174,14 @@ class TraceTests(unittest.TestCase):
             (190, "OFFLINE"), (210, "WAITING"), (215, "FRESH"),
         ])
 
+    def test_unclosed_quote_identifies_the_line_without_partial_output(self):
+        data = 'received_s,event,sampled_s,temp_c\n0,online,,\n5,sample,5,"19\n'
+        run = subprocess.run([sys.executable, "sentinel.py", "-"], cwd=ROOT,
+                             input=data, text=True, capture_output=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, "")
+        self.assertIn("line 3:", run.stderr)
+
     def test_row_errors_have_line_numbers(self):
         for bad in ("0,online,1,2", "1,invalid,,", "1,sample,,", "1,tick"):
             with self.subTest(row=bad), self.assertRaisesRegex(ValueError, "line 2"):
