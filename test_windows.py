@@ -41,6 +41,23 @@ class Windows(TestCase):
                 dict(limit=limit,stale_polls=states,deadlines=events,
                      same_second_clear=ties,open_at_end=unresolved,modeled_stale_s=duration))
 
+    def test_chart_describes_both_runs_from_the_points_it_draws(self):
+        data = [load_polls(path) for path in FILES]
+        data[0][1] = data[0][1]._replace(poll_s=39)
+        with patch("windows.load_polls", side_effect=data):
+            desc = ET.fromstring(chart()).find("{*}desc").text
+        self.assertIn("5 polls over 2 minutes", desc)
+        self.assertIn("39 seconds", desc)
+        self.assertIn("31 polls over 15 minutes", desc)
+        self.assertIn("60 seconds", desc)
+
+    def test_chart_with_a_single_observation(self):
+        first = load_polls(FILES[0])[0]
+        with patch("windows.load_polls", return_value=[first]):
+            root = ET.fromstring(chart())
+        self.assertEqual(len(root.findall(".//{*}circle")), 2)
+        self.assertIn("1 poll at 0 seconds", root.find("{*}desc").text)
+
     def test_plot_and_counts(self):
         body = chart()
         self.assertEqual(body,Path(FILES[0]).with_name("windows.svg").read_text(encoding="utf8"))

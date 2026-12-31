@@ -51,10 +51,10 @@ def phases():
 
 def chart():
     # Draw only observed ages. Connecting points could imply continuous visibility.
+    descriptions = []
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" '
            'role="img" aria-labelledby="title desc">',
            '<title id="title">How old was the timestamp at each poll?</title>',
-           '<desc id="desc">The 2 minute series peaked at 37 seconds. See the table for both runs.</desc>',
            '<rect width="1060" height="414" rx="14" fill="#f5f3eb"/>',
            '<g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">',
            '<text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>',
@@ -64,23 +64,30 @@ def chart():
         points = evaluate(load_polls(path))
         start = points[0]["at"]
         span = points[-1]["at"]-start
-        svg.append(f'<text x="{x0}" y="94" font-size="19" font-weight="600">'
-                   f'{span//60} minutes  /  {len(points)} polls</text>')
+        duration = f"{span} seconds" if span % 60 else f"{span//60} minutes"
+        if span == 60:
+            duration = "1 minute"
+        label = f"{duration}  /  {len(points)} polls" if span else "1 poll"
+        summary = f"{len(points)} polls over {duration}" if span else "1 poll at 0 seconds"
+        peak = max(point["age"] for point in points)
+        descriptions.append(f"{summary}. Oldest reading was {peak} seconds old.")
+        svg.append(f'<text x="{x0}" y="94" font-size="19" font-weight="600">{label}</text>')
         for age in (0,30,60,90):
             y=320-2*age
             svg.append(f'<text x="{x0-12}" y="{y+5}" font-size="15" text-anchor="end">{age} s</text>')
             stroke = "#ad5127" if age == 60 else "#bac7bd"
             svg.append(f'<path d="M{x0} {y} h{width}" stroke="{stroke}" stroke-dasharray="5 3"/>')
         for point in points:
-            x=x0+width*(point["at"]-start)/span
+            x = x0 + width * (point["at"] - start) / span if span else x0
             y=320-2*point["age"]
             color = "#ad5127" if point["age"] >= 60 else "#117766"
             svg.append(f'<circle cx="{x:.2f}" cy="{y}" r="6" fill="{color}"/>')
-        for t in (0, span//2, span):
-            x=x0+width*t/span
+        for t in sorted({0, span//2, span}):
+            x = x0 + width * t / span if span else x0
             svg.append(f'<text x="{x}" y="346" text-anchor="middle" font-size="15">{t} s</text>')
     svg.append('<text x="35" y="389" font-size="17">Seconds since each run’s first poll. '
                'Orange marks readings at least 60 seconds old. No values inferred between polls.</text></g></svg>')
+    svg.insert(2, '<desc id="desc">' + " ".join(descriptions) + "</desc>")
     return "\n".join(svg)+"\n"
 
 

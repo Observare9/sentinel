@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" role="img" aria-labelledby="title desc">
 <title id="title">How old was the timestamp at each poll?</title>
-<desc id="desc">The 2 minute series peaked at 37 seconds. See the table for both runs.</desc>
+<desc id="desc">5 polls over 2 minutes. Oldest reading was 37 seconds old. 31 polls over 15 minutes. Oldest reading was 60 seconds old.</desc>
 <rect width="1060" height="414" rx="14" fill="#f5f3eb"/>
 <g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">
 <text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>
