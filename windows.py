@@ -22,13 +22,14 @@ def stats(path):
     actual = evaluate(polls)
     held = evaluate(freeze(polls))
     at_60 = evaluate(polls, 60)
-    hit = next(p["at"] for p in held if p["state"] == "STALE")
+    hit = next((p["at"] for p in held if p["state"] == "STALE"), None)
     return dict(rows=len(polls), span=polls[-1].poll_s-polls[0].poll_s,
                 stamps=len({p.reading_s for p in polls}),
                 oldest=max(p["age"] for p in actual),
                 at60=sum(p["state"] == "STALE" for p in at_60),
                 at90=sum(p["state"] == "STALE" for p in actual),
-                first_frozen=hit, lag=hit-90, after_first_poll=hit-polls[0].poll_s)
+                first_frozen=hit, lag=None if hit is None else hit - 90,
+                after_first_poll=None if hit is None else hit - polls[0].poll_s)
 
 
 def phases():

@@ -1,5 +1,6 @@
 from pathlib import Path
 from unittest import TestCase
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 from check import evaluate, freeze, load_polls
@@ -7,6 +8,16 @@ from windows import FILES, stats, chart, deadlines, phases, FOLDER
 
 
 class Windows(TestCase):
+    def test_capture_ends_before_or_at_frozen_deadline(self):
+        first = load_polls(FILES[0])[0]
+        for end, expected in [(89, (None, None, None)), (90, (90, 0, 83))]:
+            with self.subTest(end=end), patch("windows.load_polls", return_value=[
+                    first, first._replace(poll_s=end, reading_s=60)]):
+                summary = stats(FILES[0])
+                self.assertEqual((summary["first_frozen"], summary["lag"],
+                                  summary["after_first_poll"]), expected)
+                self.assertEqual(summary["oldest"], end - 60)
+
     def test_no_lookahead(self):
         for path in FILES:
             for trace in (load_polls(path), freeze(load_polls(path))):
