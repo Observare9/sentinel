@@ -3,7 +3,9 @@
 import io
 import subprocess
 import sys
+import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from compare import summarize
@@ -178,6 +180,18 @@ class TraceTests(unittest.TestCase):
 
     def test_chart_matches_fixture(self):
         self.assertEqual(render(), (ROOT / "timeline.svg").read_text(encoding="utf-8"))
+
+    def test_chart_reads_one_snapshot_for_all_three_limits(self):
+        expected = (ROOT / "timeline.svg").read_text(encoding="utf-8")
+        data = (ROOT / "demo.csv").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as folder:
+            fixture = Path(folder) / "demo.csv"
+            for encoding in ("utf-8", "utf-8-sig"):
+                fixture.write_text(data, encoding=encoding)
+                with self.subTest(encoding=encoding), patch("plot_demo.ROOT", fixture.parent), \
+                        patch.object(Path, "open", autospec=True, side_effect=Path.open) as read:
+                    self.assertEqual(render(), expected)
+                    read.assert_called_once()
 
     def test_piped_comparison_matches_independent_replays(self):
         limits = [120, 60, 90, 60]

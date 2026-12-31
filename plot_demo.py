@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from sentinel import replay
+from sentinel import replay_limits
 
 ROOT = Path(__file__).resolve().parent
 COLORS = {
@@ -33,11 +33,11 @@ def render():
         svg.append(f'<rect x="{left}" y="62" width="14" height="14" fill="{color}"/>')
         svg.append(f'<text x="{left+22}" y="75" font-size="15">{label.title()}</text>')
 
-    for i, timeout in enumerate((60, 90, 120)):
+    with (ROOT / "demo.csv").open(encoding="utf-8-sig", newline="") as fixture:
+        monitors = replay_limits(fixture, [60, 90, 120])
+    for i, monitor in enumerate(monitors):
         y = 119 + i * 56
-        with (ROOT / "demo.csv").open(encoding="utf-8") as fixture:
-            monitor, _ = replay(fixture, timeout)
-        svg.append(f'<text x="32" y="{y+24}" font-size="19" font-weight="600">{timeout} s</text>')
+        svg.append(f'<text x="32" y="{y+24}" font-size="19" font-weight="600">{monitor.timeout} s</text>')
         starts = [change.at for change in monitor.history]
         for event, end in zip(monitor.history, starts[1:] + [monitor.now]):
             svg.append(f'<rect x="{x(event.at):.1f}" y="{y}" width="{x(end)-x(event.at):.1f}" '
