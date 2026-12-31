@@ -51,6 +51,29 @@ void check_modes(bench_mode_t mode) {
     require(b.sampled_ms == (steady ? 151000u : 170000u));
 }
 
+// After reconnect, the first tick may arrive inside or beyond the pause.
+// No conversion from the previous session may reach the receiver.
+void check_late_reconnect() {
+    for (auto first_tick : {140000u, 170000u, 180000u}) {
+        bench_t b{};
+        require(bench_start(&b, 0, BENCH_REPEAT, discard, nullptr));
+        require(bench_tick(&b, 1000, discard, nullptr));
+        require(b.seq == 1 && b.sampled_ms == 1000);
+
+        Counts counts{};
+        const unsigned start = 2000;
+        require(bench_start(&b, start, BENCH_REPEAT, count_events, &counts));
+        require(bench_tick(&b, start + first_tick, count_events, &counts));
+        if (first_tick < 170000) {
+            require(b.paused && counts.samples == 0 && counts.heartbeats == 1);
+            require(bench_tick(&b, start + 170000, count_events, &counts));
+        }
+        require(counts.pauses == 1 && counts.resumes == 1 && counts.samples == 1);
+        require(b.session == 2 && b.seq == 2 && !b.repeated);
+        require(b.sampled_ms == b.last_ms && b.sampled_ms >= start + 170000);
+    }
+}
+
 // A failed write must stop the tick, even when more events are due.
 struct OutputLimit {
     unsigned calls{}, fail_at{};
@@ -94,6 +117,7 @@ void check_jitter(std::uint64_t origin, std::uint64_t step) {
 
 int main() {
     try {
+        check_late_reconnect();
         check_write_failures();
         for (auto mode : {BENCH_STEADY, BENCH_PAUSE, BENCH_REPEAT}) check_modes(mode);
         for (auto step : {1u, 17u, 113u, 997u}) {
