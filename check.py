@@ -19,7 +19,7 @@ class Poll(NamedTuple):
 
 
 def load_polls(path=CAPTURE):
-    with path.open(encoding="utf-8", newline="") as stream:
+    with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv_rows(stream)
         if next(rows, (0, None))[1] != list(Poll._fields):
             raise ValueError("wrong capture columns")

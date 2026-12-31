@@ -10,6 +10,12 @@ class CaptureTests(unittest.TestCase):
     def setUp(self):
         self.data = load_polls()
 
+    def test_utf8_signature_does_not_change_the_capture(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "export.csv"
+            path.write_text(CAPTURE.read_text(encoding="utf-8"), encoding="utf-8-sig")
+            self.assertEqual(load_polls(path), self.data)
+
     def test_measured_window(self):
         self.assertEqual([row.poll_s for row in self.data], [7, 37, 67, 97, 127])
         self.assertEqual([row.reading_s for row in self.data], [0, 0, 60, 60, 120])

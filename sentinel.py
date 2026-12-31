@@ -140,6 +140,8 @@ def main():
     args = parser.parse_args()
     try:
         if args.trace == "-":
+            if not sys.stdin.isatty():
+                sys.stdin.reconfigure(encoding="utf-8-sig", newline="")
             monitor, ignored = replay(sys.stdin, args.timeout)
         else:
             with open(args.trace, encoding="utf-8-sig", newline="") as source:

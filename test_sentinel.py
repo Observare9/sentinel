@@ -126,6 +126,15 @@ class TraceTests(unittest.TestCase):
         self.assertRegex(run.stdout, r"211s\s+170s\s+predates current session")
         self.assertIn("Alerts: 2 | Ignored samples: 2 | Final: FRESH", run.stdout)
 
+    def test_piped_utf8_export_matches_file_replay(self):
+        plain = subprocess.run([sys.executable, "sentinel.py", "demo.csv"], cwd=ROOT,
+                               capture_output=True, check=True)
+        data = (ROOT / "demo.csv").read_text(encoding="utf-8").encode("utf-8-sig")
+        pipe = subprocess.run([sys.executable, "sentinel.py", "-"], cwd=ROOT,
+                              input=data, capture_output=True)
+        self.assertEqual(pipe.returncode, 0, pipe.stderr)
+        self.assertEqual(pipe.stdout, plain.stdout)
+
     def test_clean_stdin_succeeds_with_alert_gate_enabled(self):
         run = subprocess.run([sys.executable, "sentinel.py", "-", "--fail-on-alert", "--explain"],
                              input="received_s,event,sampled_s,temp_c\n0,online,,\n1,sample,1,20\n",
