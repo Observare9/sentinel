@@ -156,6 +156,21 @@ class TraceTests(unittest.TestCase):
                 self.assertTrue(run.stdout.rstrip().endswith("Final: FRESH"))
                 self.assertEqual(summarize(replay(io.StringIO(data))[0]), summary)
 
+    def test_disconnect_alone_trips_the_gate_after_recovery(self):
+        # No stale interval. Repeated disconnects count once, and the first
+        # session's deadline (91) cannot interrupt the recovered reading.
+        data = ("received_s,event,sampled_s,temp_c\n0,online,,\n1,sample,1,20\n"
+                "10,offline,,\n11,offline,,\n12,online,,\n12,sample,1,20\n"
+                "13,sample,13,20\n91,tick,,\n")
+        node, ignored = replay(io.StringIO(data))
+        self.assertEqual(summarize(node), (None, 0, 0, 1))
+        self.assertEqual(ignored, 1)
+        self.assertEqual(node.deadline, 103)
+        run = subprocess.run([sys.executable, "sentinel.py", "-", "--fail-on-alert"],
+                             cwd=ROOT, input=data, capture_output=True, text=True)
+        self.assertEqual(run.returncode, 1, run.stderr)
+        self.assertEqual(run.stdout.splitlines()[-1], "Alerts: 1 | Ignored samples: 1 | Final: FRESH")
+
     def test_published_comparison(self):
         for seconds, expected in [(60, (121, 1, 49, 1)), (90, (151, 1, 19, 1)),
                                   (120, (None, 0, 0, 1))]:
