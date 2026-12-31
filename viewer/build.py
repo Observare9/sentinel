@@ -11,6 +11,10 @@ from check import evaluate, freeze, load_polls
 
 def build():
     trace = load_polls()
+    # The chart has five slots and the caption describes this specific recording.
+    if ([p.poll_s for p in trace] != list(range(7, 128, 30))
+            or len({p.reading_s for p in trace}) != 3):
+        raise ValueError("capture does not match the five-poll viewer")
     runs = {limit: [evaluate(trace, limit), evaluate(freeze(trace), limit)]
             for limit in (60, 90, 120)}
     template = (HERE / "view.html").read_text(encoding="utf-8")

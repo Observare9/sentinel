@@ -1,9 +1,12 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from check import CAPTURE, evaluate, freeze, load_polls
 from sentinel import Monitor
+from viewer import build
 
 
 class CaptureTests(unittest.TestCase):
@@ -15,6 +18,22 @@ class CaptureTests(unittest.TestCase):
             path = Path(d) / "export.csv"
             path.write_text(CAPTURE.read_text(encoding="utf-8"), encoding="utf-8-sig")
             self.assertEqual(load_polls(path), self.data)
+
+    def test_viewer_matches_each_expiry_button(self):
+        line, = (s for s in build.build().splitlines() if s.startswith("const runs = "))
+        runs = json.loads(line.removeprefix("const runs = ").removesuffix(";"))
+        self.assertEqual(set(runs), {"60", "90", "120"})
+        for limit, (actual, held) in runs.items():
+            self.assertEqual(actual, evaluate(self.data, int(limit)))
+            self.assertEqual(held, evaluate(freeze(self.data), int(limit)))
+
+    def test_viewer_refuses_data_that_contradicts_the_caption(self):
+        shifted = self.data.copy()
+        shifted[1] = shifted[1]._replace(poll_s=38)
+        for trace in (self.data[:-1], shifted, freeze(self.data)):
+            with self.subTest(trace=trace), patch.object(build, "load_polls", return_value=trace):
+                with self.assertRaisesRegex(ValueError, "five-poll"):
+                    build.build()
 
     def test_measured_window(self):
         self.assertEqual([row.poll_s for row in self.data], [7, 37, 67, 97, 127])
