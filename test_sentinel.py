@@ -179,6 +179,21 @@ class TraceTests(unittest.TestCase):
                 self.assertEqual(summarize(node), expected)
                 self.assertEqual(ignored, 2)
 
+    def test_limits_disagree_on_a_late_sample_then_recover_together(self):
+        # At receipt the reading is exactly 60 seconds old. The shorter policy
+        # rejects both deliveries. The longer one rejects only the duplicate.
+        data = ("received_s,event,sampled_s,temp_c\n0,online,,\n65,sample,5,22\n"
+                "70,sample,5,22\n80,sample,80,23\n95,tick,,\n")
+        expected = {"60": ["60", "60", "1", "20", "0", "2"],
+                    "90": ["90", "-", "0", "0", "0", "1"]}
+        for limits in (("60", "90"), ("90", "60")):
+            with self.subTest(limits=limits):
+                run = subprocess.run([sys.executable, "compare.py", "-", *limits],
+                                     input=data, cwd=ROOT, capture_output=True, text=True)
+                self.assertEqual(run.returncode, 0, run.stderr)
+                rows = [line.split() for line in run.stdout.splitlines()[1:]]
+                self.assertEqual(rows, [expected[limit] for limit in limits])
+
     def test_multiple_gaps_with_incomplete_recovery(self):
         node = Monitor(timeout=10)
         node.observe(0, "online")
