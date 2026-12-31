@@ -55,6 +55,8 @@ python sentinel.py demo.csv --explain
 python compare.py demo.csv 60 90 120
 ```
 
+You can also pipe a trace into `python compare.py - 60 90 120`. Each limit sees the same rows in one pass. End the stream to print the table.
+
 After a disconnect, the replay waits for a reading from the new session. The three limits are examples. Three short recordings won't tell me where to set a field alarm.
 
 ## Look closer

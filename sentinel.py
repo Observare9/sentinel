@@ -2,6 +2,7 @@
 
 import argparse
 import csv
+from contextlib import contextmanager
 import sys
 from dataclasses import dataclass
 from typing import TextIO
@@ -108,25 +109,44 @@ def csv_rows(source: TextIO):
         raise ValueError(f"line {reader.line_num}: {exc}") from exc
 
 
-def replay(source: TextIO, timeout: int = 90) -> tuple[Monitor, int]:
+def replay_limits(source: TextIO, timeouts: list[int]) -> list[Monitor]:
+    """Apply each policy to the same stream, without rewinding or buffering the CSV."""
     rows = csv_rows(source)
     if next(rows, (0, None))[1] != HEADER:
         raise ValueError("expected header " + ",".join(HEADER))
-    monitor = Monitor(timeout)
+    monitors = [Monitor(timeout) for timeout in timeouts]
+    if not monitors:
+        raise ValueError('expected at least one timeout')
     line = None
     for line, row in rows:
         try:
             received, event, sampled, value = row
-            monitor.observe(
-                int(received), event,
-                int(sampled) if sampled else None,
-                float(value) if value else None,
-            )
+            at = int(received)
+            stamp = int(sampled) if sampled else None
+            temp = float(value) if value else None
+            for monitor in monitors:
+                monitor.observe(at, event, stamp, temp)
         except ValueError as exc:
             raise ValueError(f"line {line}: {exc}") from exc
     if line is None:
         raise ValueError("expected at least one event after the header")
+    return monitors
+
+
+def replay(source: TextIO, timeout: int = 90) -> tuple[Monitor, int]:
+    monitor, = replay_limits(source, [timeout])
     return monitor, len(monitor.rejections)
+
+
+@contextmanager
+def open_trace(path: str):
+    if path == "-":
+        if not sys.stdin.isatty():
+            sys.stdin.reconfigure(encoding="utf-8-sig", newline="")
+        yield sys.stdin
+    else:
+        with open(path, encoding="utf-8-sig", newline="") as source:
+            yield source
 
 
 def main():
@@ -139,13 +159,8 @@ def main():
                         help="list ignored samples with receipt time, sample time and reason")
     args = parser.parse_args()
     try:
-        if args.trace == "-":
-            if not sys.stdin.isatty():
-                sys.stdin.reconfigure(encoding="utf-8-sig", newline="")
-            monitor, ignored = replay(sys.stdin, args.timeout)
-        else:
-            with open(args.trace, encoding="utf-8-sig", newline="") as source:
-                monitor, ignored = replay(source, args.timeout)
+        with open_trace(args.trace) as source:
+            monitor, ignored = replay(source, args.timeout)
     except (ValueError, csv.Error, OSError) as exc:
         parser.error(str(exc))
 

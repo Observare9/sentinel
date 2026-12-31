@@ -167,6 +167,29 @@ class TraceTests(unittest.TestCase):
     def test_chart_matches_fixture(self):
         self.assertEqual(render(), (ROOT / "timeline.svg").read_text(encoding="utf-8"))
 
+    def test_piped_comparison_matches_independent_replays(self):
+        limits = [120, 60, 90, 60]
+        data = (ROOT / "demo.csv").read_bytes()
+        run = subprocess.run([sys.executable, "compare.py", "-", *map(str, limits)],
+                             cwd=ROOT, input=data, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        expected = []
+        for limit in limits:
+            node, ignored = replay(io.StringIO(data.decode()), limit)
+            first, gaps, seconds, disconnects = summarize(node)
+            expected.append([str(limit), "-" if first is None else str(first),
+                             str(gaps), str(seconds), str(disconnects), str(ignored)])
+        self.assertEqual([line.split() for line in run.stdout.decode().splitlines()[1:]],
+                         expected)
+
+    def test_late_parse_error_aborts_every_comparison(self):
+        run = subprocess.run([sys.executable, "compare.py", "-", "60", "90"], cwd=ROOT,
+                             input=(ROOT / "demo.csv").read_bytes() + b'300,sample,300,"oops',
+                             capture_output=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(run.stdout, b"")
+        self.assertIn(b"line ", run.stderr)
+
     def test_bad_comparison_does_not_print_partial_results(self):
         run = subprocess.run([sys.executable, "compare.py", "demo.csv", "60", "0"],
                              cwd=ROOT, capture_output=True, text=True)

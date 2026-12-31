@@ -2,9 +2,8 @@
 
 import argparse
 import csv
-from pathlib import Path
 
-from sentinel import Monitor, replay
+from sentinel import Monitor, open_trace, replay_limits
 
 
 def summarize(node: Monitor) -> tuple[int | None, int, int, int]:
@@ -25,15 +24,14 @@ def summarize(node: Monitor) -> tuple[int | None, int, int, int]:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("trace", type=Path)
+    parser.add_argument("trace", help="CSV file, or - for stdin")
     parser.add_argument("timeouts", type=int, nargs="+", help="expiry thresholds in seconds")
     args = parser.parse_args()
     rows = []
     try:
-        with args.trace.open(encoding="utf-8-sig", newline="") as source:
-            for seconds in args.timeouts:
-                source.seek(0)
-                node, ignored = replay(source, seconds)
+        with open_trace(args.trace) as source:
+            for node in replay_limits(source, args.timeouts):
+                seconds, ignored = node.timeout, len(node.rejections)
                 first, gaps, duration, disconnects = summarize(node)
                 onset = "-" if first is None else str(first)
                 rows.append(f"{seconds:>9} {onset:>13} {gaps:>4} {duration:>7} "
