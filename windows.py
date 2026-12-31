@@ -62,6 +62,14 @@ def chart():
 
 def _chart(captures):
     # Draw only observed ages. Connecting points could imply continuous visibility.
+    series = [evaluate(polls) for polls in captures]
+    # Keep both panels comparable even if a frozen reading exceeds 90 seconds.
+    oldest = max(point["age"] for points in series for point in points)
+    step = max(30, ((oldest + 89) // 90) * 30)
+
+    def age_y(age):
+        return 320 - 60 * age / step
+
     descriptions = []
     svg = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 414" '
            'role="img" aria-labelledby="title desc">',
@@ -70,9 +78,8 @@ def _chart(captures):
            '<g font-family="Segoe UI, Arial, sans-serif" fill="#163b36">',
            '<text x="35" y="46" font-size="25" font-weight="700">Reading age at each poll</text>',
            '<text x="1020" y="45" text-anchor="end" font-size="16">RASPBERRY PI   /   TWO CAPTURES</text>']
-    for i, polls in enumerate(captures):
+    for i, points in enumerate(series):
         x0, width = [(82,190),(406,610)][i]
-        points = evaluate(polls)
         start = points[0]["at"]
         span = points[-1]["at"]-start
         duration = f"{span} seconds" if span % 60 else f"{span//60} minutes"
@@ -83,14 +90,14 @@ def _chart(captures):
         peak = max(point["age"] for point in points)
         descriptions.append(f"{summary}. Oldest reading was {peak} seconds old.")
         svg.append(f'<text x="{x0}" y="94" font-size="19" font-weight="600">{label}</text>')
-        for age in (0,30,60,90):
-            y=320-2*age
+        for age in range(0, 3 * step + 1, step):
+            y = round(age_y(age))
             svg.append(f'<text x="{x0-12}" y="{y+5}" font-size="15" text-anchor="end">{age} s</text>')
             stroke = "#ad5127" if age == 60 else "#bac7bd"
             svg.append(f'<path d="M{x0} {y} h{width}" stroke="{stroke}" stroke-dasharray="5 3"/>')
         for point in points:
             x = x0 + width * (point["at"] - start) / span if span else x0
-            y=320-2*point["age"]
+            y = f'{age_y(point["age"]):.6g}'
             color = "#ad5127" if point["age"] >= 60 else "#117766"
             svg.append(f'<circle cx="{x:.2f}" cy="{y}" r="6" fill="{color}"/>')
         for t in sorted({0, span//2, span}):

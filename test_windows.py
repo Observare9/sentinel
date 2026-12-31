@@ -61,6 +61,19 @@ class Windows(TestCase):
         self.assertEqual(len(root.findall(".//{*}circle")), 2)
         self.assertIn("1 poll at 0 seconds", root.find("{*}desc").text)
 
+    def test_frozen_recording_stays_inside_the_shared_age_axis(self):
+        first = load_polls(FILES[0])[0]
+        short = [first, first._replace(poll_s=60)]
+        long = freeze(load_polls(FILES[1]))
+        with patch("windows.load_polls", side_effect=[short, long]):
+            root = ET.fromstring(chart())
+        dots = root.findall(".//{*}circle")
+        self.assertEqual(len(dots), len(short) + len(long))
+        ys = [float(dot.get("cy")) for dot in dots]
+        self.assertTrue(all(140 <= y <= 320 for y in ys))
+        self.assertAlmostEqual((320 - ys[1]) / (320 - ys[-1]), 60 / long[-1].poll_s, places=4)
+        self.assertIn(f"{long[-1].poll_s} seconds old", root.find("{*}desc").text)
+
     def test_one_snapshot_per_capture_for_table_timers_and_plot(self):
         output = io.StringIO()
         with patch("check.load_polls", wraps=load_polls) as read, \
