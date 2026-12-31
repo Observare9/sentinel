@@ -5,6 +5,7 @@ extern "C" {
 
 #include <cstdint>
 #include <iostream>
+#include <string_view>
 #include <stdexcept>
 
 namespace {
@@ -17,6 +18,38 @@ void require(bool ok) {
 }
 
 bool discard(const char *, void *) { return true; }
+
+// Check what reaches the receiver, including heartbeats during a pause.
+struct Counts {
+    unsigned samples{}, heartbeats{}, pauses{}, resumes{};
+};
+
+bool count_events(const char *record, void *context) {
+    auto &counts = *static_cast<Counts *>(context);
+    const std::string_view row(record);
+    if (row.find("\"event\":\"sample\"") != row.npos) ++counts.samples;
+    if (row.find("\"event\":\"heartbeat\"") != row.npos) ++counts.heartbeats;
+    if (row.find("\"event\":\"pause\"") != row.npos) ++counts.pauses;
+    if (row.find("\"event\":\"resume\"") != row.npos) ++counts.resumes;
+    return true;
+}
+
+void check_modes(bench_mode_t mode) {
+    bench_t b{};
+    Counts c{};
+    require(bench_start(&b, 0, mode, count_events, &c));
+    for (unsigned ms = 1000; ms < 170000; ms += 1000)
+        require(bench_tick(&b, ms, count_events, &c));
+    const bool steady = mode == BENCH_STEADY;
+    require(c.heartbeats == 16 && c.pauses == (steady ? 0u : 1u) && c.resumes == 0);
+    require(b.seq == (steady ? 6u : 3u));
+    require(c.samples == b.seq + (mode == BENCH_REPEAT ? 1u : 0u));
+    const auto before = c.samples;
+    require(bench_tick(&b, 170000, count_events, &c));
+    require(c.heartbeats == 17 && c.resumes == c.pauses);
+    require(c.samples == before + c.resumes);
+    require(b.sampled_ms == (steady ? 151000u : 170000u));
+}
 
 // A late loop iteration must never turn the cached conversion into a new one.
 void check_jitter(std::uint64_t origin, std::uint64_t step) {
@@ -39,6 +72,7 @@ void check_jitter(std::uint64_t origin, std::uint64_t step) {
 
 int main() {
     try {
+        for (auto mode : {BENCH_STEADY, BENCH_PAUSE, BENCH_REPEAT}) check_modes(mode);
         for (auto step : {1u, 17u, 113u, 997u}) {
             check_jitter(0, step);
             // Cross the 32-bit millisecond boundary using the scheduler's 64-bit clock.
