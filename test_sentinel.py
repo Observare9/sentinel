@@ -142,6 +142,18 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout.splitlines()[-1], "Alerts: 0 | Ignored samples: 0 | Final: FRESH")
 
+    def test_alert_exit_code_includes_a_same_second_recovery(self):
+        for at, status, summary in [(90, 0, (None, 0, 0, 0)), (91, 1, (91, 1, 0, 0)),
+                                    (92, 1, (91, 1, 1, 0))]:
+            with self.subTest(arrival=at):
+                data = ("received_s,event,sampled_s,temp_c\n0,online,,\n1,sample,1,20\n"
+                        f"{at},sample,{at},20\n")
+                run = subprocess.run([sys.executable, "sentinel.py", "-", "--fail-on-alert"],
+                                     cwd=ROOT, input=data, capture_output=True, text=True)
+                self.assertEqual(run.returncode, status, run.stderr)
+                self.assertTrue(run.stdout.rstrip().endswith("Final: FRESH"))
+                self.assertEqual(summarize(replay(io.StringIO(data))[0]), summary)
+
     def test_published_comparison(self):
         for seconds, expected in [(60, (121, 1, 49, 1)), (90, (151, 1, 19, 1)),
                                   (120, (None, 0, 0, 1))]:
