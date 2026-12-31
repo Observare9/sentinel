@@ -60,13 +60,21 @@ def check(events):
 
 
 def read_trace(stream):
-    for _ in range(25):
+    for number in range(1, 26):
         line = stream.readline(258)
-        if not line or len(line) > 257:
-            raise ValueError("missing or oversized message")
-        yield json.loads(line, parse_float=Decimal, object_pairs_hook=unique_fields)
+        if not line:
+            raise ValueError(f"message {number}: missing")
+        if len(line) > 257:
+            raise ValueError(f"message {number}: oversized")
+        try:
+            record = json.loads(line, parse_float=Decimal, object_pairs_hook=unique_fields)
+        except (json.JSONDecodeError, UnicodeError, ArithmeticError) as exc:
+            raise ValueError(f"message {number}: invalid JSON") from exc
+        except ValueError as exc:
+            raise ValueError(f"message {number}: {exc}") from exc
+        yield record
     if stream.read(1):
-        raise ValueError("extra message")
+        raise ValueError("unexpected data at message 26")
 
 
 if __name__ == "__main__":

@@ -4,7 +4,7 @@ import io
 import unittest
 from unittest.mock import patch
 
-from bench.verify import check
+from bench.verify import check, read_trace
 
 
 def trial():
@@ -27,6 +27,19 @@ def trial():
 
 
 class BenchTests(unittest.TestCase):
+    def test_reader_identifies_the_bad_message_in_a_batch(self):
+        for bad, reason in [(b"", "missing"), (b"x" * 258, "oversized"),
+                            (b'{"seq":3,"seq":4}\n', "duplicate"), (b"{\n", "invalid JSON"),
+                            (b'\xff\n', "invalid JSON")]:
+            with self.subTest(reason=reason):
+                stream = io.BytesIO(b"{}\n" * 18 + bad)
+                with self.assertRaisesRegex(ValueError, f"message 19: {reason}"):
+                    list(read_trace(stream))
+
+    def test_reader_rejects_trailing_data(self):
+        with self.assertRaisesRegex(ValueError, "message 26"):
+            list(read_trace(io.BytesIO(b"{}\n" * 26)))
+
     def test_complete_trial(self):
         check(trial())
 
