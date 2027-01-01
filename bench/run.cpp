@@ -84,6 +84,29 @@ bool fail_write(const char *, void *context) {
     return ++output.calls != output.fail_at;
 }
 
+// The last legal conversion can schedule its next deadline exactly at
+// UINT64_MAX. A later or backward tick must fail before the sink is called.
+void check_clock_limits() {
+    constexpr std::uint64_t last = UINT64_MAX - 30000;
+    OutputLimit out{};
+    bench_t b{};
+    require(bench_start(&b, last - 1000, BENCH_STEADY, fail_write, &out));
+    require(bench_tick(&b, last, fail_write, &out));
+    require(b.next_sample_ms == UINT64_MAX && out.calls == 2);
+    require(!bench_tick(&b, last + 1, fail_write, &out));
+    require(out.calls == 2);
+
+    bench_t late{};
+    require(!bench_start(&late, last + 1, BENCH_STEADY, fail_write, &out));
+    require(out.calls == 2);
+
+    bench_t clock{};
+    require(bench_start(&clock, 1000, BENCH_REPEAT, fail_write, &out));
+    require(bench_tick(&clock, 2000, fail_write, &out));
+    require(!bench_tick(&clock, 1999, fail_write, &out));
+    require(out.calls == 4);
+}
+
 void check_write_failures() {
     // Fail each of the 25 messages in turn, including the three at 170 s.
     for (unsigned n = 1; n <= 25; ++n) {
@@ -118,6 +141,7 @@ void check_jitter(std::uint64_t origin, std::uint64_t step) {
 int main() {
     try {
         check_late_reconnect();
+        check_clock_limits();
         check_write_failures();
         for (auto mode : {BENCH_STEADY, BENCH_PAUSE, BENCH_REPEAT}) check_modes(mode);
         for (auto step : {1u, 17u, 113u, 997u}) {
