@@ -111,12 +111,12 @@ def csv_rows(source: TextIO):
 
 def replay_limits(source: TextIO, timeouts: list[int]) -> list[Monitor]:
     """Apply each policy to the same stream, without rewinding or buffering the CSV."""
-    rows = csv_rows(source)
-    if next(rows, (0, None))[1] != HEADER:
-        raise ValueError("expected header " + ",".join(HEADER))
     monitors = [Monitor(timeout) for timeout in timeouts]
     if not monitors:
         raise ValueError('expected at least one timeout')
+    rows = csv_rows(source)
+    if next(rows, (0, None))[1] != HEADER:
+        raise ValueError("expected header " + ",".join(HEADER))
     line = None
     for line, row in rows:
         try:

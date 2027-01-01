@@ -10,7 +10,7 @@ from pathlib import Path
 
 from compare import summarize
 from plot_demo import render
-from sentinel import Monitor, replay
+from sentinel import Monitor, replay, replay_limits
 
 ROOT = Path(__file__).resolve().parent
 
@@ -245,6 +245,14 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertEqual(run.stdout, b"")
         self.assertIn(b"line ", run.stderr)
+
+    def test_invalid_limits_do_not_consume_a_stream(self):
+        for limits in ([], [0], [60, -1], [True]):
+            with self.subTest(limits=limits):
+                source = io.StringIO("received_s,event,sampled_s,temp_c\n0,online,,\n")
+                with self.assertRaises(ValueError):
+                    replay_limits(source, limits)
+                self.assertEqual(source.tell(), 0)
 
     def test_bad_comparison_does_not_print_partial_results(self):
         run = subprocess.run([sys.executable, "compare.py", "demo.csv", "60", "0"],
