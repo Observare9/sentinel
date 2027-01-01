@@ -19,7 +19,8 @@ typedef struct {
 typedef bool (*bench_sink_t)(const char *json, void *context);
 
 // Zero-initialize the state. Use monotonic timestamps and leave 30 s of
-// uint64_t headroom for deadlines. Abort the trial on any false return.
+// uint64_t headroom for deadlines. Session and sample counters never wrap.
+// Abort the trial on any false return.
 bool bench_start(bench_t *b, uint64_t now_ms, bench_mode_t mode,
                  bench_sink_t sink, void *context);
 bool bench_tick(bench_t *b, uint64_t now_ms, bench_sink_t sink, void *context);

@@ -107,6 +107,28 @@ void check_clock_limits() {
     require(out.calls == 4);
 }
 
+// A reconnect must not announce a session that can never emit a conversion.
+// Check the last legal sequence/session values without billions of ticks.
+void check_counter_limits() {
+    OutputLimit out{};
+    bench_t b{};
+    b.seq = UINT32_MAX - 1;
+    require(bench_start(&b, 0, BENCH_STEADY, fail_write, &out));
+    require(bench_tick(&b, 1000, fail_write, &out));
+    require(b.seq == UINT32_MAX && out.calls == 2);
+    require(!bench_tick(&b, 2000, fail_write, &out));
+    require(!bench_start(&b, 2000, BENCH_STEADY, fail_write, &out));
+    require(b.session == 1 && b.seq == UINT32_MAX && b.last_ms == 1000 && out.calls == 2);
+
+    bench_t last{};
+    last.session = UINT32_MAX - 1;
+    require(bench_start(&last, 0, BENCH_STEADY, fail_write, &out));
+    require(last.session == UINT32_MAX && out.calls == 3);
+    require(bench_tick(&last, 1000, fail_write, &out));
+    require(!bench_start(&last, 2000, BENCH_REPEAT, fail_write, &out));
+    require(last.session == UINT32_MAX && last.seq == 1 && last.last_ms == 1000 && out.calls == 4);
+}
+
 void check_write_failures() {
     // Fail each of the 25 messages in turn, including the three at 170 s.
     for (unsigned n = 1; n <= 25; ++n) {
@@ -142,6 +164,7 @@ int main() {
     try {
         check_late_reconnect();
         check_clock_limits();
+        check_counter_limits();
         check_write_failures();
         for (auto mode : {BENCH_STEADY, BENCH_PAUSE, BENCH_REPEAT}) check_modes(mode);
         for (auto step : {1u, 17u, 113u, 997u}) {

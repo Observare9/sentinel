@@ -29,7 +29,8 @@ bool bench_start(bench_t *b, uint64_t now, bench_mode_t mode,
                  bench_sink_t sink, void *context)
 {
     // A reconnect starts a new trial. Never replay a previous session's sample.
-    if (!b || !sink || b->session == UINT32_MAX || now < b->last_ms ||
+    if (!b || !sink || b->session == UINT32_MAX || b->seq == UINT32_MAX ||
+        now < b->last_ms ||
         now > UINT64_MAX - 30000 ||
         (mode != BENCH_STEADY && mode != BENCH_PAUSE && mode != BENCH_REPEAT))
         return false;
