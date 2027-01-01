@@ -113,15 +113,14 @@ def _chart(captures):
 if __name__ == "__main__":
     try:
         captures = [load_polls(path) for path in FILES]
-        offsets = phases() if (FOLDER / "fast.csv").exists() else []
+        offsets = phases()
     except (OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from None
     for path, polls in zip(FILES, captures):
         print(path.name, _stats(polls))
         for limit in (60, 90):
             print("  timer replay", _deadlines(polls, limit))
-    if offsets:
-        print("offset_s min_age_s max_age_s at60 at90")
-        for row in offsets:
-            print(*row)
+    print("offset_s min_age_s max_age_s at60 at90")
+    for row in offsets:
+        print(*row)
     (FOLDER / "windows.svg").write_text(_chart(captures), encoding="utf8", newline="\n")

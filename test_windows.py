@@ -130,6 +130,25 @@ class Windows(TestCase):
                     if output:
                         self.assertEqual(output.read_bytes(), b"previous output")
 
+    def test_missing_fast_capture_fails_before_reporting_or_replacing_chart(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("windows.py", "check.py", "compare.py", "sentinel.py"):
+                shutil.copyfile(FOLDER.parent / name, root / name)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            for path in FILES:
+                shutil.copyfile(path, evidence / path.name)
+            chart_path = evidence / "windows.svg"
+            chart_path.write_bytes(b"previous chart")
+            result = subprocess.run([sys.executable, "-B", "windows.py"], cwd=root,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(result.stdout, "")
+            self.assertIn("fast.csv", result.stderr)
+            self.assertNotIn("Traceback", result.stderr)
+            self.assertEqual(chart_path.read_bytes(), b"previous chart")
+
     def test_plot_and_counts(self):
         body = chart()
         self.assertEqual(body,Path(FILES[0]).with_name("windows.svg").read_text(encoding="utf8"))
