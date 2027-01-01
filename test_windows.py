@@ -1,5 +1,9 @@
 import io
 import runpy
+import shutil
+import subprocess
+import sys
+import tempfile
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import TestCase
@@ -83,6 +87,36 @@ class Windows(TestCase):
                               [*FILES, FOLDER / "fast.csv"])
         self.assertIn("long.csv", output.getvalue())
         write.assert_called_once_with(chart(), encoding="utf8", newline="\n")
+
+    def test_bad_capture_names_the_file_before_writing_output(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            for name in ("windows.py", "check.py", "compare.py", "sentinel.py"):
+                shutil.copyfile(FOLDER.parent / name, root / name)
+            evidence = root / "evidence"
+            evidence.mkdir()
+            for path in FILES:
+                shutil.copyfile(path, evidence / path.name)
+            (root / "viewer").mkdir()
+            shutil.copyfile(FOLDER.parent / "viewer" / "build.py", root / "viewer" / "build.py")
+            for tool, name, line, output in [
+                ("windows.py", "long.csv", 33, evidence / "windows.svg"),
+                ("check.py", "pi.csv", 7, None),
+                ("viewer/build.py", "pi.csv", 7, root / "Sentinel.html"),
+            ]:
+                with self.subTest(tool=tool):
+                    if output:
+                        output.write_bytes(b"previous output")
+                    data = (FOLDER / name).read_text(encoding="utf-8").rstrip()
+                    (evidence / name).write_text(data + "\n1000,broken\n", encoding="utf-8")
+                    result = subprocess.run([sys.executable, "-B", tool], cwd=root,
+                                            capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(result.stdout, "")
+                    self.assertIn(f"{name}: line {line}:", result.stderr)
+                    self.assertNotIn("Traceback", result.stderr)
+                    if output:
+                        self.assertEqual(output.read_bytes(), b"previous output")
 
     def test_plot_and_counts(self):
         body = chart()

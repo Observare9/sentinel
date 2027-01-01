@@ -19,6 +19,13 @@ class Poll(NamedTuple):
 
 
 def load_polls(path=CAPTURE):
+    try:
+        return _read_polls(path)
+    except ValueError as exc:
+        raise ValueError(f"{path.name}: {exc}") from exc
+
+
+def _read_polls(path):
     with path.open(encoding="utf-8-sig", newline="") as stream:
         rows = csv_rows(stream)
         if next(rows, (0, None))[1] != list(Poll._fields):
@@ -65,7 +72,10 @@ def evaluate(polls, timeout=90):
 
 
 if __name__ == "__main__":
-    data = load_polls()
+    try:
+        data = load_polls()
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
     print("90 s expiry     Pi capture            Frozen replay")
     print("poll_s          age_s  state          age_s  state")
     for actual, held in zip(evaluate(data), evaluate(freeze(data))):

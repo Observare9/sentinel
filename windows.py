@@ -43,10 +43,10 @@ def phases():
     """Start every sixth poll at a different offset. Leave the endpoint out."""
     polls = load_polls(FOLDER / "fast.csv")
     if len(polls) != 97:
-        raise ValueError("expected the full 97-poll trace")
+        raise ValueError("fast.csv: expected the full 97-poll trace")
     for i, poll in enumerate(polls):
         if poll.poll_s != polls[0].poll_s + 5 * i:
-            raise ValueError(f"poll {i + 1} falls outside the five-second schedule")
+            raise ValueError(f"fast.csv: poll {i + 1} falls outside the five-second schedule")
     summary = []
     for i in range(6):
         group = polls[i:96:6]
@@ -110,8 +110,11 @@ def _chart(captures):
 
 
 if __name__ == "__main__":
-    captures = [load_polls(path) for path in FILES]
-    offsets = phases() if (FOLDER / "fast.csv").exists() else []
+    try:
+        captures = [load_polls(path) for path in FILES]
+        offsets = phases() if (FOLDER / "fast.csv").exists() else []
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
     for path, polls in zip(FILES, captures):
         print(path.name, _stats(polls))
         for limit in (60, 90):

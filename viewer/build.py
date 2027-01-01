@@ -22,4 +22,7 @@ def build():
 
 
 if __name__ == "__main__":
-    Path("Sentinel.html").write_text(build(), encoding="utf-8", newline="\n")
+    try:
+        Path("Sentinel.html").write_text(build(), encoding="utf-8", newline="\n")
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None
