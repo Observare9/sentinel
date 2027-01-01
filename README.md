@@ -64,3 +64,4 @@ After a disconnect, the replay waits for a reading from the new session. The thr
 - [Python](sentinel.py) decides when a reading expires. [Tests](test_capture.py) cover a frozen timestamp, a flat temperature and a delayed delivery.
 - Run `python viewer/build.py` and open `Sentinel.html` to switch limits on the five-poll example. [JavaScript](viewer/view.html) draws the results Python calculated.
 - The optional [C and C++ bench](bench/README.md) reproduces the duplicate while heartbeats continue. It runs on a desktop without a board or broker.
+- Use the [MQTT broker remediation checklist](mqtt-remediation.md) to review access and TLS settings that the replay cannot verify.
