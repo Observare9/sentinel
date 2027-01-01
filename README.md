@@ -59,6 +59,28 @@ You can also pipe a trace into `python compare.py - 60 90 120`. Each limit sees 
 
 After a disconnect, the replay waits for a reading from the new session. The three limits are examples. Three short recordings won't tell me where to set a field alarm.
 
+## Replay your own trace
+
+Save these four lines as `trace.csv` in UTF-8. Use the event format below for `sentinel.py` and `compare.py`. The files in `evidence/` are poll snapshots for `check.py` and `windows.py`.
+
+```csv
+received_s,event,sampled_s,temp_c
+0,online,,
+15,sample,5,22.0
+95,tick,,
+```
+
+Use nonnegative whole seconds on one clock. Keep receipt times in order. Only `sample` takes a measurement time and a finite temperature in Celsius. Leave both fields empty for `online`, `offline` and `tick`. The replay stops at the last row. Add a `tick` to see what happens during silence.
+
+```sh
+python sentinel.py trace.csv --timeout 90 --fail-on-alert
+python compare.py trace.csv 90 91
+```
+
+The sample arrived ten seconds late. It expires at second **95** (5 + 90). The first command reports `STALE` and exits with code **1**. In the comparison, the 90-second limit shows one gap and **zero** stale seconds because the trace ends exactly at expiry. The 91-second limit shows no gap.
+
+With `--fail-on-alert`, exit code **0** means no alert, **1** means the replay entered `STALE` or `OFFLINE` at least once, and **2** means a command or input error. Try `python sentinel.py demo.csv --timeout 120 --fail-on-alert`. It finishes `FRESH` and still exits with **1** because of the disconnect at second 190.
+
 ## Look closer
 
 - [Python](sentinel.py) decides when a reading expires. [Tests](test_capture.py) cover a frozen timestamp, a flat temperature and a delayed delivery.
