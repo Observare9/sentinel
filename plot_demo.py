@@ -14,6 +14,17 @@ def x(seconds):
     return 154 + seconds * 3.7
 
 
+def check_annotations(monitor):
+    """This figure has fixed labels and coordinates for the published demo."""
+    expected = [(0, "WAITING"), (1, "FRESH")]
+    if monitor.timeout in (60, 90):
+        expected.extend([(61 + monitor.timeout, "STALE"), (170, "FRESH")])
+    expected.extend([(190, "OFFLINE"), (210, "WAITING"), (215, "FRESH")])
+    if (monitor.now != 240 or
+            [(event.at, event.state) for event in monitor.history] != expected):
+        raise ValueError("demo.csv does not match the fixed timeline annotations")
+
+
 def render():
     svg = [
         '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="344" '
@@ -36,6 +47,7 @@ def render():
     with (ROOT / "demo.csv").open(encoding="utf-8-sig", newline="") as fixture:
         monitors = replay_limits(fixture, [60, 90, 120])
     for i, monitor in enumerate(monitors):
+        check_annotations(monitor)
         y = 119 + i * 56
         svg.append(f'<text x="32" y="{y+24}" font-size="19" font-weight="600">{monitor.timeout} s</text>')
         starts = [change.at for change in monitor.history]
@@ -58,4 +70,8 @@ def render():
 
 
 if __name__ == "__main__":
-    (ROOT / "timeline.svg").write_text(render(), encoding="utf-8", newline="\n")
+    try:
+        page = render()
+        (ROOT / "timeline.svg").write_text(page, encoding="utf-8", newline="\n")
+    except (OSError, ValueError) as exc:
+        raise SystemExit(str(exc)) from None

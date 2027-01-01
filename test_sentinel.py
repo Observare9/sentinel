@@ -237,6 +237,21 @@ class TraceTests(unittest.TestCase):
                     self.assertEqual(render(), expected)
                     read.assert_called_once()
 
+    def test_timeline_refuses_trace_that_contradicts_the_fixed_annotations(self):
+        source = (ROOT / "demo.csv").read_text(encoding="utf-8")
+        for original, changed in (
+            ("240,tick", "300,tick"),
+            ("170,sample,170", "175,sample,175"),
+            ("190,offline", "195,offline"),
+            ("61,sample,61", "62,sample,62"),
+        ):
+            with self.subTest(changed=changed), tempfile.TemporaryDirectory() as folder:
+                fixture = Path(folder) / "demo.csv"
+                fixture.write_text(source.replace(original, changed), encoding="utf-8")
+                with patch("plot_demo.ROOT", fixture.parent):
+                    with self.assertRaisesRegex(ValueError, "timeline annotations"):
+                        render()
+
     def test_piped_comparison_matches_independent_replays(self):
         limits = [120, 60, 90, 60]
         data = (ROOT / "demo.csv").read_bytes()
