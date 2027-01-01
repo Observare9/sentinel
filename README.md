@@ -20,7 +20,7 @@ python check.py
 python -m unittest
 ```
 
-`windows.py` prints the two 30-second polling runs and the timing comparison below. It also redraws the chart. `check.py` puts the five original replies next to a replay where I froze the first reading.
+`windows.py` prints the summary of all three recordings, timer results for the two 30-second runs, and six start offsets for the five-second run. It also redraws the two-panel chart. `check.py` puts the five original replies next to a replay where I froze the first reading.
 
 | Recording | Poll interval | Polls | Oldest reading | At least 60 s old |
 |---|---:|---:|---:|---:|

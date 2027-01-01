@@ -1,3 +1,4 @@
+import ast
 import io
 import runpy
 import shutil
@@ -99,6 +100,23 @@ class Windows(TestCase):
                               [*FILES, FOLDER / "fast.csv"])
         self.assertIn("long.csv", output.getvalue())
         write.assert_called_once_with(chart(), encoding="utf8", newline="\n")
+
+    def test_full_fast_capture_summary_includes_the_unused_phase_endpoint(self):
+        fast = load_polls(FOLDER / "fast.csv")
+        # The last point is deliberately outside the six equal-sized slices.
+        # It must still contribute to the full recording's count and peak.
+        fast[-1] = fast[-1]._replace(reading_s=0)
+        output = io.StringIO()
+        with patch("check.load_polls", side_effect=[*(load_polls(p) for p in FILES), fast]), \
+                patch.object(Path, "write_text"), redirect_stdout(output):
+            runpy.run_module("windows", run_name="__main__")
+        lines = output.getvalue().splitlines()
+        full, = (line for line in lines if line.startswith("fast.csv "))
+        summary = ast.literal_eval(full.removeprefix("fast.csv "))
+        ages = [p.poll_s - p.reading_s for p in fast]
+        self.assertEqual((summary["rows"], summary["span"], summary["oldest"], summary["at60"]),
+                         (97, 480, max(ages), sum(age >= 60 for age in ages)))
+        self.assertEqual([tuple(map(int, line.split())) for line in lines[-6:]], phases())
 
     def test_bad_capture_names_the_file_before_writing_output(self):
         with tempfile.TemporaryDirectory() as folder:

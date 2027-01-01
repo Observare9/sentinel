@@ -1,4 +1,4 @@
-"""Compare the two capture windows at the polls. No interpolation or live queries."""
+"""Compare captured poll windows and start offsets. No interpolation or live queries."""
 from pathlib import Path
 
 from check import CAPTURE, evaluate, freeze, load_polls, run
@@ -42,7 +42,10 @@ def _stats(polls):
 
 def phases():
     """Start every sixth poll at a different offset. Leave the endpoint out."""
-    polls = load_polls(FOLDER / "fast.csv")
+    return _phases(load_polls(FOLDER / "fast.csv"))
+
+
+def _phases(polls):
     if len(polls) != 97:
         raise ValueError("fast.csv: expected the full 97-poll trace")
     for i, poll in enumerate(polls):
@@ -113,13 +116,15 @@ def _chart(captures):
 if __name__ == "__main__":
     try:
         captures = [load_polls(path) for path in FILES]
-        offsets = phases()
+        fast = load_polls(FOLDER / "fast.csv")
+        offsets = _phases(fast)
     except (OSError, ValueError) as exc:
         raise SystemExit(str(exc)) from None
     for path, polls in zip(FILES, captures):
         print(path.name, _stats(polls))
         for limit in (60, 90):
             print("  timer replay", _deadlines(polls, limit))
+    print("fast.csv", _stats(fast))
     print("offset_s min_age_s max_age_s at60 at90")
     for row in offsets:
         print(*row)
