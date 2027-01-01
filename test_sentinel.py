@@ -201,6 +201,20 @@ class TraceTests(unittest.TestCase):
         node.observe(30, "tick")
         self.assertEqual(summarize(node), (10, 2, 10, 0))
 
+    def test_disconnect_around_expiry_then_immediate_reconnect(self):
+        # Sample 5 expires at 95. Only the time before disconnect counts
+        # toward the gap, even if a cached reading arrives on reconnect.
+        for at, expected in [(94, (None, 0, 0, 1)), (95, (95, 1, 0, 1)), (96, (95, 1, 1, 1))]:
+            with self.subTest(disconnect=at):
+                data = ("received_s,event,sampled_s,temp_c\n0,online,,\n15,sample,5,22\n"
+                        f"{at},offline,,\n{at},online,,\n{at},sample,5,22\n"
+                        "101,sample,100,22\n189,tick,,\n")
+                node, ignored = replay(io.StringIO(data))
+                self.assertEqual(summarize(node), expected)
+                self.assertEqual(ignored, 1)
+                self.assertEqual(node.rejections[0].reason, "predates current session")
+                self.assertEqual((node.state, node.deadline), ("FRESH", 190))
+
     def test_disconnect_stops_accumulating_stale_time(self):
         node = Monitor(timeout=10)
         node.observe(0, "online")
