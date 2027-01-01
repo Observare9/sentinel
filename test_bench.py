@@ -64,15 +64,27 @@ class BenchTests(unittest.TestCase):
     def test_complete_trial(self):
         check(trial())
 
+    def matching_csv(self, samples):
+        csv = "received_s,event,sampled_s,temp_c\n" + "".join(
+            f"{e['uptime_ms']//1000},sample,{e['sampled_ms']//1000},{e['temp_c']}\n"
+            for e in samples)
+        return patch("bench.verify.Path.open", return_value=io.StringIO(csv))
+
+    def test_matching_csv_cannot_hide_a_broken_conversion_clock(self):
+        # The synthetic driver emits fresh conversions on the tick that samples them.
+        for index, stamp in [(0, -1), (1, 32), (4, 61)]:
+            with self.subTest(index=index, stamp=stamp):
+                events = trial()
+                samples = [e for e in events if e["event"] == "sample"]
+                samples[index]["sampled_ms"] = stamp * 1000
+                with self.matching_csv(samples), self.assertRaisesRegex(ValueError, "conversion time"):
+                    check(events)
+
     def test_matching_csv_cannot_turn_a_new_reading_into_a_repeat(self):
         for stamp, temp in [(140, 22.4), (61, 24.0)]:
             with self.subTest(stamp=stamp, temp=temp):
                 events = trial()
                 samples = [e for e in events if e["event"] == "sample"]
                 samples[3].update(sampled_ms=stamp * 1000, temp_c=temp)
-                csv = "received_s,event,sampled_s,temp_c\n" + "".join(
-                    f"{e['uptime_ms']//1000},sample,{e['sampled_ms']//1000},{e['temp_c']}\n"
-                    for e in samples)
-                with patch("bench.verify.Path.open", return_value=io.StringIO(csv)):
-                    with self.assertRaisesRegex(ValueError, "cached"):
-                        check(events)
+                with self.matching_csv(samples), self.assertRaisesRegex(ValueError, "cached"):
+                    check(events)

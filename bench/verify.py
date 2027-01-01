@@ -49,7 +49,11 @@ def check(events):
     if len(events) != 25 or [e["seq"] for e in samples] != [1, 2, 3, 3, 4]:
         raise ValueError("unexpected sequence or extra events")
     actual = [(e["uptime_ms"], e["sampled_ms"], Decimal(str(e["temp_c"]))) for e in samples]
-    # Check the repeat independently of the CSV used to illustrate it.
+    # This driver emits every new conversion immediately. Only the fourth
+    # sample is cached. A matching CSV cannot establish either property.
+    for i in (0, 1, 2, 4):
+        if actual[i][0] != actual[i][1]:
+            raise ValueError(f"sample {i + 1}: conversion time differs from emission time")
     if actual[3][1:] != actual[2][1:] or actual[3][0] <= actual[3][1]:
         raise ValueError("sequence 3 must repeat the cached timestamp and temperature")
     demo = Path(__file__).resolve().parents[1] / "demo.csv"
