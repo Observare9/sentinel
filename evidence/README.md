@@ -41,7 +41,7 @@ Run `python windows.py` from the project root to regenerate the chart and summar
 
 ## What counts as stale?
 
-A poll result is the state after processing that row. The replay also runs a timer between rows. It expires the last reading **before** it handles a new arrival at the same second.
+The capture summary counts the reported ages directly. The timer summary counts the replay's state after processing that row. These can differ if an exporter returns an older timestamp after a newer one: the age is still observed, but the replay ignores the out-of-order timestamp. The replay also runs a timer between rows. It expires the last reading **before** it handles a new arrival at the same second.
 
 | Capture | Limit | Stale after poll | Timer expirations | Cleared in same second | Modeled seconds stale |
 |---|---:|---:|---:|---:|---:|

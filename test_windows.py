@@ -40,6 +40,18 @@ class Windows(TestCase):
         trace = [first, first._replace(poll_s=60), first._replace(poll_s=90,reading_s=60)]
         self.assertEqual([p["state"] for p in evaluate(trace,60)],["FRESH","STALE","FRESH"])
 
+    def test_reported_age_counts_are_distinct_from_timer_state(self):
+        first = load_polls(FILES[0])[0]
+        # An exporter can return an older timestamp after a newer one. The
+        # replay rejects it but the capture table must still count its age.
+        trace = [first, first._replace(poll_s=67, reading_s=60),
+                 first._replace(poll_s=95, reading_s=0)]
+        with patch("windows.load_polls", return_value=trace):
+            summary = stats(FILES[0])
+            self.assertEqual((summary["oldest"], summary["at60"], summary["at90"]), (95, 1, 1))
+            self.assertEqual(deadlines(FILES[0], 60)["stale_polls"], 0)
+            self.assertEqual(deadlines(FILES[0], 90)["stale_polls"], 0)
+
     def test_poll_results_and_timer_events_are_distinct(self):
         for f,limit,states,events,ties,duration,unresolved in [
             (FILES[0],60,0,2,0,14,False), (FILES[0],90,0,0,0,0,False),

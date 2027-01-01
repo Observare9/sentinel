@@ -26,15 +26,16 @@ def stats(path):
 
 
 def _stats(polls):
-    actual = evaluate(polls)
+    # Count ages actually reported by the exporter, even if the timer
+    # would reject an out-of-order sample and retain a newer timestamp.
+    ages = [p.poll_s - p.reading_s for p in polls]
     held = evaluate(freeze(polls))
-    at_60 = evaluate(polls, 60)
     hit = next((p["at"] for p in held if p["state"] == "STALE"), None)
     return dict(rows=len(polls), span=polls[-1].poll_s-polls[0].poll_s,
                 stamps=len({p.reading_s for p in polls}),
-                oldest=max(p["age"] for p in actual),
-                at60=sum(p["state"] == "STALE" for p in at_60),
-                at90=sum(p["state"] == "STALE" for p in actual),
+                oldest=max(ages),
+                at60=sum(age >= 60 for age in ages),
+                at90=sum(age >= 90 for age in ages),
                 first_frozen=hit, lag=None if hit is None else hit - 90,
                 after_first_poll=None if hit is None else hit - polls[0].poll_s)
 
