@@ -80,6 +80,21 @@ class BenchTests(unittest.TestCase):
                 with self.matching_csv(samples), self.assertRaisesRegex(ValueError, "conversion time"):
                     check(events)
 
+    def test_matching_csv_cannot_hide_shifted_sample_cadence(self):
+        # Keep the sample/heartbeat order, sequence and cached value correct.
+        # A shared change in the driver and CSV must not move the scheduled ticks.
+        for index, at in ((1, 32), (3, 141)):
+            with self.subTest(index=index, at=at):
+                events = trial()
+                samples = [e for e in events if e["event"] == "sample"]
+                samples[index]["uptime_ms"] = at * 1000
+                if index != 3:
+                    samples[index]["sampled_ms"] = at * 1000
+                events.sort(key=lambda e: (e["uptime_ms"],
+                                           {"sample": 1, "heartbeat": 2}.get(e["event"], 0)))
+                with self.matching_csv(samples), self.assertRaisesRegex(ValueError, "sample cadence"):
+                    check(events)
+
     def test_matching_csv_cannot_turn_a_new_reading_into_a_repeat(self):
         for stamp, temp in [(140, 22.4), (61, 24.0)]:
             with self.subTest(stamp=stamp, temp=temp):

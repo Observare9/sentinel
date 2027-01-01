@@ -41,8 +41,11 @@ def check(events):
             seq = e["seq"]
         if e["seq"] != seq:
             raise ValueError("message sequence differs from last conversion")
+    # Independent schedule for the one-second driver, not just agreement
+    # between two recordings of a potentially shifted trial.
     for kind, seconds in {"heartbeat": range(10, 171, 10), "pause": [91],
-                          "resume": [170], "online": [0]}.items():
+                          "resume": [170], "online": [0],
+                          "sample": [1, 31, 61, 140, 170]}.items():
         if [e["uptime_ms"] for e in events if e["event"] == kind] != [s*1000 for s in seconds]:
             raise ValueError(f"unexpected {kind} cadence")
     samples = [e for e in events if e["event"] == "sample"]
