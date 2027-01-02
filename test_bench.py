@@ -61,6 +61,32 @@ class BenchTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "demo.csv line 2"):
                     check(trial())
 
+    def test_bad_sample_sequence_is_reported_before_the_next_heartbeat(self):
+        # A bad sample must not reset the verifier's expected sequence.
+        for index, event in enumerate(trial()):
+            if event["event"] != "sample":
+                continue
+            with self.subTest(message=index + 1):
+                events = trial()
+                events[index]["seq"] += 1
+                with self.assertRaisesRegex(ValueError, f"^message {index + 1}: unexpected sample sequence"):
+                    check(events)
+
+    def test_locate_invalid_records_without_printing_their_contents(self):
+        for index, change, reason in [
+            (0, {"event": "unrecognized"}, "unknown message"),
+            (1, {"temp_c": "bad"}, "expected numeric temperature"),
+            (8, {"source": "other"}, "unexpected fields or origin"),
+            (14, {"seq": True}, "expected integer counters"),
+            (19, {"seq": 8}, "message sequence differs from last conversion"),
+            (24, {"session": 2}, "unexpected event order or session"),
+        ]:
+            with self.subTest(message=index + 1):
+                events = trial()
+                events[index].update(change)
+                with self.assertRaisesRegex(ValueError, f"^message {index + 1}: {reason}$"):
+                    check(events)
+
     def test_complete_trial(self):
         check(trial())
 
