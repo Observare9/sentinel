@@ -61,6 +61,21 @@ class BenchTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "demo.csv line 2"):
                     check(trial())
 
+    def test_matching_samples_do_not_certify_malformed_reference_events(self):
+        data = Path(__file__).with_name("demo.csv").read_text(encoding="utf-8")
+        # The bench compares only samples through 170, but the source must
+        # still be a valid Sentinel trace, including non-samples and its tail.
+        for old, bad, line in [
+            ("100,online,,", "100,unknown,,", 6),
+            ("100,online,,", "100,online,61,22.4", 6),
+            ("151,tick,,", "139,tick,,", 8),
+            ("215,sample,215,22.2", "215,sample,216,22.2", 13),
+        ]:
+            with self.subTest(row=bad), patch("bench.verify.Path.open",
+                                               return_value=io.StringIO(data.replace(old, bad))):
+                with self.assertRaisesRegex(ValueError, f"demo.csv line {line}:"):
+                    check(trial())
+
     def test_bad_sample_sequence_is_reported_before_the_next_heartbeat(self):
         # A bad sample must not reset the verifier's expected sequence.
         for index, event in enumerate(trial()):

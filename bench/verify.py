@@ -6,6 +6,9 @@ import sys
 from decimal import Decimal
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from sentinel import HEADER, Monitor
+
 
 def unique_fields(pairs):
     row = dict(pairs)
@@ -70,18 +73,19 @@ def check(events):
 
 def reference_samples(stream):
     rows = csv.reader(stream, strict=True)
+    monitor = Monitor()
     try:
-        if next(rows, None) != ["received_s", "event", "sampled_s", "temp_c"]:
+        if next(rows, None) != HEADER:
             raise ValueError("unexpected columns")
         for received, event, sampled, temp in rows:
-            if event != "sample":
-                continue
             at = int(received)
-            if at <= 170:
-                value = Decimal(temp)
-                if not value.is_finite():
-                    raise ValueError("non-finite temperature")
-                yield at * 1000, int(sampled) * 1000, value
+            stamp = int(sampled) if sampled else None
+            value = Decimal(temp) if temp else None
+            # Validate every row with the replay's format and ordering rules.
+            # Rejected (but well-formed) samples remain part of the CSV.
+            monitor.observe(at, event, stamp, float(value) if value is not None else None)
+            if event == "sample" and at <= 170:
+                yield at * 1000, stamp * 1000, value
     except (ValueError, ArithmeticError, csv.Error) as exc:
         raise ValueError(f"demo.csv line {rows.line_num or 1}: invalid reference data") from exc
 
