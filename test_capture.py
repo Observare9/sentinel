@@ -27,6 +27,18 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(actual, evaluate(self.data, int(limit)))
             self.assertEqual(held, evaluate(freeze(self.data), int(limit)))
 
+    def test_viewer_requires_one_data_placeholder(self):
+        original = (build.HERE / "view.html").read_text(encoding="utf-8")
+        marker = "/*DATA*/null"
+        with tempfile.TemporaryDirectory() as d, patch.object(build, "HERE", Path(d)):
+            for malformed in (original.replace(marker, "null"),
+                              original.replace(marker, marker + ";" + marker),
+                              original.replace(marker, "null") + "\n<!--" + marker + "-->"):
+                with self.subTest(count=malformed.count(marker)):
+                    (Path(d) / "view.html").write_text(malformed, encoding="utf-8")
+                    with self.assertRaisesRegex(ValueError, "data placeholder"):
+                        build.build()
+
     def test_viewer_refuses_data_that_contradicts_the_caption(self):
         shifted = self.data.copy()
         shifted[1] = shifted[1]._replace(poll_s=38)

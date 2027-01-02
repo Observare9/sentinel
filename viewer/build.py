@@ -18,7 +18,10 @@ def build():
     runs = {limit: [evaluate(trace, limit), evaluate(freeze(trace), limit)]
             for limit in (60, 90, 120)}
     template = (HERE / "view.html").read_text(encoding="utf-8")
-    return template.replace("/*DATA*/null", json.dumps(runs, separators=(",", ":"), allow_nan=False))
+    marker = "/*DATA*/null"
+    if template.count(marker) != 1 or template.splitlines().count(f"const runs = {marker};") != 1:
+        raise ValueError("viewer template must contain exactly one data placeholder in the runs declaration")
+    return template.replace(marker, json.dumps(runs, separators=(",", ":"), allow_nan=False))
 
 
 if __name__ == "__main__":
