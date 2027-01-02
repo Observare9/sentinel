@@ -100,6 +100,14 @@ void check_clock_limits() {
     require(!bench_start(&late, last + 1, BENCH_STEADY, fail_write, &out));
     require(out.calls == 2);
 
+    // No start may announce an online session whose first sample tick
+    // would necessarily violate the tick clock bound.
+    for (auto start : {last - 999, last}) {
+        bench_t near_end{};
+        require(!bench_start(&near_end, start, BENCH_STEADY, fail_write, &out));
+        require(near_end.session == 0 && near_end.seq == 0 && out.calls == 2);
+    }
+
     bench_t clock{};
     require(bench_start(&clock, 1000, BENCH_REPEAT, fail_write, &out));
     require(bench_tick(&clock, 2000, fail_write, &out));

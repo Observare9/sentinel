@@ -24,4 +24,4 @@ python3 verify.py < trial.jsonl
 
 Expect `5 matching sample messages, 17 heartbeats, 1 cached reading`. During the pause, heartbeats continue. At 140 seconds the scheduler emits sequence 3 again, still stamped 61 seconds. Sequence 4 arrives at 170.
 
-The verifier compares sample messages through second 170 against [demo.csv](../demo.csv). The CSV adds a repeated online event, a timer check and a later reconnect scenario. The scheduler doesn't generate those. This test requires no sensor, network, broker or device credentials.
+The verifier compares sample messages through second 170 against [demo.csv](../demo.csv). It checks the full CSV for valid event fields and receipt order, without requiring the scheduler to produce the later events. The CSV adds a repeated online event, a timer check and a later reconnect scenario. The scheduler doesn't generate those. This test requires no sensor, network, broker or device credentials.
