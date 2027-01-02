@@ -20,27 +20,32 @@ def check(events):
     base = {"boot", "session", "seq", "event", "uptime_ms", "source"}
     prev = (-1, -1)
     seq = 0
+    sample_sequences = (1, 2, 3, 3, 4)
+    samples = []
     # On a tie, the driver announces a resume before a sample, then a heartbeat.
     priority = {"online": 0, "pause": 0, "resume": 0, "sample": 1, "heartbeat": 2}
-    for e in events:
+    for number, e in enumerate(events, 1):
         if type(e) is not dict or type(e.get("event")) is not str or e["event"] not in priority:
-            raise ValueError("unknown message")
+            raise ValueError(f"message {number}: unknown message")
         kind = e["event"]
         fields = base | {"sampled_ms", "temp_c"} if kind == "sample" else base
         if e.keys() != fields or e["source"] != "synthetic" or e["boot"] != "0" * 16:
-            raise ValueError("unexpected fields or origin")
+            raise ValueError(f"message {number}: unexpected fields or origin")
         if any(type(e[k]) is not int for k in fields & {"session", "seq", "uptime_ms", "sampled_ms"}):
-            raise ValueError("expected integer counters")
+            raise ValueError(f"message {number}: expected integer counters")
         key = (e["uptime_ms"], priority[kind])
         if key <= prev or e["session"] != 1:
-            raise ValueError("unexpected event order or session")
+            raise ValueError(f"message {number}: unexpected event order or session")
         prev = key
         if kind == "sample":
             if type(e["temp_c"]) not in (float, Decimal):
-                raise ValueError("expected numeric temperature")
+                raise ValueError(f"message {number}: expected numeric temperature")
+            if len(samples) >= len(sample_sequences) or e["seq"] != sample_sequences[len(samples)]:
+                raise ValueError(f"message {number}: unexpected sample sequence")
+            samples.append(e)
             seq = e["seq"]
-        if e["seq"] != seq:
-            raise ValueError("message sequence differs from last conversion")
+        elif e["seq"] != seq:
+            raise ValueError(f"message {number}: message sequence differs from last conversion")
     # Independent schedule for the one-second driver, not just agreement
     # between two recordings of a potentially shifted trial.
     for kind, seconds in {"heartbeat": range(10, 171, 10), "pause": [91],
@@ -48,9 +53,6 @@ def check(events):
                           "sample": [1, 31, 61, 140, 170]}.items():
         if [e["uptime_ms"] for e in events if e["event"] == kind] != [s*1000 for s in seconds]:
             raise ValueError(f"unexpected {kind} cadence")
-    samples = [e for e in events if e["event"] == "sample"]
-    if len(events) != 25 or [e["seq"] for e in samples] != [1, 2, 3, 3, 4]:
-        raise ValueError("unexpected sequence or extra events")
     actual = [(e["uptime_ms"], e["sampled_ms"], Decimal(str(e["temp_c"]))) for e in samples]
     # This driver emits every new conversion immediately. Only the fourth
     # sample is cached. A matching CSV cannot establish either property.
