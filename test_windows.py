@@ -101,6 +101,14 @@ class Windows(TestCase):
         self.assertIn("long.csv", output.getvalue())
         write.assert_called_once_with(chart(), encoding="utf8", newline="\n")
 
+    def test_chart_write_failure_does_not_print_comparison_table(self):
+        output = io.StringIO()
+        with patch.object(Path, "write_text", side_effect=PermissionError("chart unavailable")), \
+                redirect_stdout(output):
+            with self.assertRaisesRegex(SystemExit, "chart unavailable"):
+                runpy.run_module("windows", run_name="__main__")
+        self.assertEqual(output.getvalue(), "")
+
     def test_full_fast_capture_summary_includes_the_unused_phase_endpoint(self):
         fast = load_polls(FOLDER / "fast.csv")
         # The last point is deliberately outside the six equal-sized slices.
